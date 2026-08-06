@@ -1,0 +1,2867 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI 狼人杀</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+.hidden{display:none!important}
+:root{--bg-night:#0f1923;--bg-night2:#1a2632;--bg-day:#f0f4f8;--bg-day2:#e2e8f0;--panel:#1e2d3a;--panel-day:#fff;--text:#e8f0f8;--text-day:#1a2632;--text-dim:#6b7d8f;--text-dim-day:#8a9ba8;--accent:#e8794a;--accent2:#5b9bd5;--wolf:#d4385c;--villager:#52a55c;--seer:#9b6dd9;--witch:#e8c547;--hunter:#e87b3f;--border:rgba(255,255,255,.08);--border-day:rgba(0,0,0,.08);--danger:#e8555c;--success:#52a55c;--warning:#e8c547}
+body{font-family:'Segoe UI','Microsoft YaHei','PingFang SC',sans-serif;background:var(--bg-night);color:var(--text);overflow:hidden;height:100vh;transition:background .6s,color .6s}
+body.day-mode{background:var(--bg-day);color:var(--text-day)}
+body.day-mode .panel{background:var(--panel-day);border-color:var(--border-day)}
+body.day-mode .text-dim{color:var(--text-dim-day)}
+#app{display:flex;height:100vh}
+.sidebar{width:260px;background:var(--panel);border-right:1px solid var(--border);display:flex;flex-direction:column;transition:background .6s;flex-shrink:0}
+.sidebar-header{padding:14px 16px;border-bottom:1px solid var(--border);font-size:14px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.day-badge{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--accent);color:#fff;font-weight:400}
+.players-list{flex:1;overflow-y:auto;padding:8px}
+.player-card{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;margin-bottom:4px;cursor:default;transition:background .2s;border:1px solid transparent;position:relative}
+.player-card:hover{background:rgba(255,255,255,.04)}
+body.day-mode .player-card:hover{background:rgba(0,0,0,.03)}
+.player-card.dead{opacity:.4;filter:grayscale(1)}
+.player-card.you{border-color:var(--accent)}
+.player-card.selected{background:rgba(232,121,74,.15);border-color:var(--accent)}
+.player-card.voting-target{cursor:pointer}
+.player-card.voting-target:hover{background:rgba(232,121,74,.12)}
+.player-avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;flex-shrink:0;position:relative}
+.player-avatar.wolf{background:var(--wolf);color:#fff}
+.player-avatar.seer{background:var(--seer);color:#fff}
+.player-avatar.witch{background:var(--witch);color:#1a2632}
+.player-avatar.hunter{background:var(--hunter);color:#fff}
+.player-avatar.villager{background:var(--villager);color:#fff}
+.player-avatar.unknown{background:var(--text-dim);color:#fff}
+.player-info{flex:1;min-width:0}
+.player-name{font-size:13px;font-weight:500;display:flex;align-items:center;gap:4px}
+.player-name .personality-tag{font-size:10px;padding:1px 5px;border-radius:4px;background:var(--bg-night2);color:var(--text-dim);white-space:nowrap}
+body.day-mode .player-name .personality-tag{background:var(--bg-day2);color:var(--text-dim-day)}
+.player-status{font-size:11px;color:var(--text-dim)}
+body.day-mode .player-status{color:var(--text-dim-day)}
+.main-area{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.top-bar{padding:12px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;transition:border-color .6s}
+.phase-label{font-size:16px;font-weight:600}
+.phase-sub{font-size:13px;color:var(--text-dim);margin-top:2px}
+body.day-mode .phase-sub{color:var(--text-dim-day)}
+.chat-area{flex:1;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:8px}
+.msg{max-width:75%;padding:8px 14px;border-radius:12px;font-size:13px;line-height:1.6;animation:fadeIn .3s}
+.msg.system{align-self:center;background:rgba(255,255,255,.06);color:var(--text-dim);font-size:12px;border-radius:8px;padding:4px 16px}
+body.day-mode .msg.system{background:rgba(0,0,0,.05);color:var(--text-dim-day)}
+.msg.event{align-self:center;background:rgba(155,109,217,.1);color:#c8a8e8;font-size:12px;border-radius:8px;padding:4px 16px;text-align:center}
+body.day-mode .msg.event{background:rgba(155,109,217,.08);color:#7b5db5}
+.msg.think{align-self:flex-start;background:rgba(100,120,140,.15);border:1px dashed rgba(100,120,140,.3);color:#a0b0c0;font-size:13px;border-radius:10px;padding:8px 14px;max-width:85%;font-style:italic;margin-left:12px}
+body.day-mode .msg.think{background:rgba(100,120,140,.08);border-color:rgba(100,120,140,.2);color:#6a7b8a}
+.msg.death{align-self:center;background:rgba(232,85,92,.1);color:#f0a0a4;font-size:12px;border-radius:8px;padding:4px 16px}
+body.day-mode .msg.death{background:rgba(232,85,92,.06);color:#c44550}
+.msg.player{align-self:flex-start;background:var(--panel);border:1px solid var(--border)}
+body.day-mode .msg.player{background:#f7f9fb;border-color:var(--border-day)}
+.msg.you{align-self:flex-end;background:var(--accent);color:#fff}
+.msg-name{font-size:11px;font-weight:600;margin-bottom:2px;opacity:.8}
+.msg-night{align-self:center;font-size:11px;color:var(--text-dim);font-style:italic;padding:2px 12px}
+body.day-mode .msg-night{color:var(--text-dim-day)}
+.ai-badge{font-size:9px;padding:1px 4px;border-radius:3px;background:var(--accent2);color:#fff;margin-left:4px;vertical-align:super}
+.action-bar{padding:12px 20px;border-top:1px solid var(--border);background:var(--panel);transition:background .6s,border-color .6s}
+body.day-mode .action-bar{background:var(--panel-day);border-color:var(--border-day)}
+.btn{padding:8px 16px;border-radius:6px;font-size:13px;border:none;cursor:pointer;transition:all .2s;font-weight:500}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:#d96a3a}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed}
+.btn-secondary{background:var(--bg-night2);color:var(--text);border:1px solid var(--border)}
+body.day-mode .btn-secondary{background:var(--bg-day2);color:var(--text-day);border-color:var(--border-day)}
+.chat-input{flex:1;padding:8px 12px;border-radius:6px;border:1px solid var(--border);background:var(--bg-night);color:var(--text);font-size:13px;outline:none}
+body.day-mode .chat-input{background:var(--bg-day);color:var(--text-day);border-color:var(--border-day)}
+.target-grid{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.target-btn{padding:6px 12px;border-radius:6px;border:1px solid var(--border);background:var(--bg-night2);color:var(--text);cursor:pointer;font-size:13px;transition:all .2s}
+body.day-mode .target-btn{background:var(--bg-day2);color:var(--text-day);border-color:var(--border-day)}
+.target-btn:hover{border-color:var(--accent);color:var(--accent)}
+.target-btn.selected{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 0 0 3px rgba(232,121,74,.3),inset 0 0 8px rgba(255,255,255,.2);font-weight:600;transform:scale(1.05)}
+.target-btn.selected::after{content:'✓ 已选中';position:absolute;top:-14px;left:50%;transform:translateX(-50%);font-size:9px;padding:1px 6px;border-radius:4px;background:var(--accent);color:#fff;white-space:nowrap}
+.result-banner{padding:16px 24px;border-radius:12px;font-size:20px;font-weight:700;margin-bottom:16px;text-align:center}
+.result-banner.win{background:rgba(106,176,76,.2);color:var(--success);border:2px solid var(--success)}
+.result-banner.lose{background:rgba(232,85,92,.2);color:var(--danger);border:2px solid var(--danger)}
+.role-reveal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0;max-width:360px}
+.reveal-card{padding:10px;border-radius:8px;text-align:center;border:1px solid var(--border);background:var(--bg-night2)}
+body.day-mode .reveal-card{background:var(--bg-day2);border-color:var(--border-day)}
+.reveal-card.wolf{background:rgba(232,85,92,.15);border-color:var(--danger);color:#f0a0a4}
+body.day-mode .reveal-card.wolf{background:rgba(232,85,92,.1);border-color:var(--danger);color:var(--danger)}
+.reveal-card.good{background:rgba(106,176,76,.15);border-color:var(--success);color:#a0d990}
+body.day-mode .reveal-card.good{background:rgba(106,176,76,.1);border-color:var(--success);color:var(--success)}
+.rv-name{font-size:13px;font-weight:600;margin-bottom:4px}
+.rv-role{font-size:11px;opacity:.8}
+.target-btn.suggested{position:relative}
+.target-btn.suggested::after{content:'队友建议';position:absolute;top:-8px;right:4px;font-size:8px;padding:0 4px;border-radius:3px;background:var(--accent);color:#fff}
+
+/* 投票倒计时进度条 */
+.vote-timer-bar{height:4px;background:rgba(255,255,255,.1);border-radius:2px;margin:8px 0 10px;overflow:hidden;position:relative}
+body.day-mode .vote-timer-bar{background:rgba(0,0,0,.1)}
+.vote-timer-fill{height:100%;width:100%;background:var(--accent);border-radius:2px;transition:width 1s linear,background .3s}
+.vote-timer-fill.urgent{background:var(--danger);animation:timerFlash .8s ease-in-out infinite}
+@keyframes timerFlash{0%,100%{opacity:1}50%{opacity:.5}}
+.player-avatar.wolf-teammate{border:2px solid var(--danger);box-shadow:0 0 0 0 var(--danger);animation:wolfPulse 1.5s ease-in-out infinite;position:relative}
+.player-avatar.wolf-teammate::after{content:'队友';position:absolute;bottom:-10px;left:50%;transform:translateX(-50%);font-size:9px;padding:0 5px;border-radius:4px;background:var(--danger);color:#fff;white-space:nowrap}
+.player-avatar.wolf-target-suggest{border:2px dashed var(--accent);box-shadow:0 0 8px rgba(232,121,74,.4);animation:suggestPulse 1.5s ease-in-out infinite;position:relative}
+.player-avatar.wolf-target-suggest::after{content:'队友建议';position:absolute;bottom:-10px;left:50%;transform:translateX(-50%);font-size:9px;padding:0 5px;border-radius:4px;background:var(--accent);color:#fff;white-space:nowrap}
+@keyframes wolfPulse{0%{box-shadow:0 0 0 0 rgba(232,85,92,.4)}50%{box-shadow:0 0 0 6px rgba(232,85,92,0)}100%{box-shadow:0 0 0 0 rgba(232,85,92,0)}}
+@keyframes suggestPulse{0%{box-shadow:0 0 0 0 rgba(232,121,74,.4)}50%{box-shadow:0 0 0 5px rgba(232,121,74,0)}100%{box-shadow:0 0 0 0 rgba(232,121,74,0)}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:1000}
+.phase-transition{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;animation:fadeIn .4s}
+.phase-transition .pt-title{font-size:24px;font-weight:700;color:#fff;margin-bottom:8px;text-shadow:0 2px 8px rgba(0,0,0,.5)}
+.phase-transition .pt-sub{font-size:14px;color:rgba(255,255,255,.6);animation:fadeIn .6s .2s both}
+.phase-transition .pt-icon{font-size:48px;margin-bottom:12px;animation:fadeIn .5s .1s both}
+.phase-transition.hidden{display:none}
+.modal{background:var(--panel);border-radius:12px;padding:32px;width:auto;min-width:380px;max-width:520px;text-align:center;border:1px solid var(--border)}
+.modal h2{font-size:20px;margin-bottom:8px}
+.modal p{font-size:14px;color:var(--text-dim);margin-bottom:20px;line-height:1.6}
+.role-card{padding:20px;border-radius:12px;margin-bottom:20px;font-size:16px;font-weight:600}
+.role-card.wolf{background:var(--wolf);color:#fff}
+.role-card.seer{background:var(--seer);color:#fff}
+.role-card.witch{background:var(--witch);color:#1a2632}
+.role-card.hunter{background:var(--hunter);color:#fff}
+.role-card.villager{background:var(--villager);color:#fff}
+.role-card .role-icon{font-size:42px;margin-bottom:8px}
+.role-team{font-size:12px;opacity:.8;margin-top:4px}
+.role-desc{font-size:13px;opacity:.9;margin-top:8px;font-weight:400;line-height:1.5}
+.wolf-team-list{font-size:14px;color:var(--text-dim);margin-bottom:16px}
+.witch-info{font-size:14px;color:var(--text-dim);margin-bottom:16px}
+.modal-btn{padding:10px 24px;border-radius:6px;background:var(--accent);color:#fff;border:none;cursor:pointer;font-size:14px;font-weight:500;transition:all .2s}
+.modal-btn:hover{background:#d96a3a}
+.settings-btn{position:fixed;right:0;top:28%;transform:translateY(-50%);z-index:102;padding:8px 4px;background:var(--panel);border:1px solid var(--border);border-right:none;border-radius:6px 0 0 6px;cursor:pointer;font-size:12px;writing-mode:vertical-rl;color:var(--text-dim);transition:all .2s}
+body.day-mode .settings-btn{background:var(--panel-day);border-color:var(--border-day);color:var(--text-dim-day)}
+.settings-btn:hover{color:var(--accent)}
+.settings-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:1001;animation:fadeIn .2s}
+.settings-panel{background:var(--panel);border-radius:12px;width:360px;max-width:90vw;max-height:85vh;overflow-y:auto;border:1px solid var(--border);animation:fadeIn .3s}
+.settings-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.settings-header h3{font-size:16px;margin:0}
+.settings-close{font-size:20px;cursor:pointer;color:var(--text-dim);transition:color .2s}
+.settings-close:hover{color:var(--danger)}
+.settings-body{padding:16px 20px}
+.setting-group{margin-bottom:16px}
+.setting-label{font-size:13px;font-weight:500;margin-bottom:6px;display:block;color:var(--text-dim)}
+.setting-row{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.setting-desc{font-size:12px;color:var(--text-dim)}
+.switch{position:relative;display:inline-block;width:40px;height:22px}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:var(--bg-night2);transition:.3s;border-radius:22px;border:1px solid var(--border)}
+body.day-mode .slider{background:var(--bg-day2);border-color:var(--border-day)}
+.slider:before{position:absolute;content:'';height:16px;width:16px;left:2px;bottom:2px;background:#fff;transition:.3s;border-radius:50%}
+input:checked + .slider{background:var(--success);border-color:var(--success)}
+input:checked + .slider:before{transform:translateX(18px)}
+.setting-input{width:100%;padding:8px 12px;border-radius:6px;border:1px solid var(--border);background:var(--bg-night);color:var(--text);font-size:13px;outline:none}
+body.day-mode .setting-input{background:var(--bg-day);color:var(--text-day);border-color:var(--border-day)}
+.setting-input:focus{border-color:var(--accent)}
+.setting-hint{font-size:11px;color:var(--text-dim);margin-top:4px}
+.api-status{display:flex;align-items:center;gap:6px;padding:8px 12px;border-radius:6px;background:var(--bg-night2);margin-top:12px}
+body.day-mode .api-status{background:var(--bg-day2)}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--danger)}
+.status-dot.online{background:var(--success)}
+.status-dot.checking{background:var(--warning);animation:blink 1s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+.log-panel{position:fixed;right:-320px;top:0;width:320px;height:100vh;background:var(--panel);border-left:1px solid var(--border);z-index:100;transition:right .3s;overflow-y:auto}
+.log-panel.show{right:0}
+.log-header{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600}
+.log-content{padding:12px 16px;font-size:12px;color:var(--text-dim);line-height:1.8}
+body.day-mode .log-content{color:var(--text-dim-day)}
+.log-item{margin-bottom:4px;padding:2px 0;border-bottom:1px solid rgba(255,255,255,.03)}
+.log-item.log-night{color:#9b6dd9}
+.log-item.log-day{color:var(--accent)}
+.log-item.log-death{color:var(--danger)}
+.log-content .log-entry.day{color:var(--accent)}
+.log-content .log-entry.death{color:var(--danger)}
+.speed-control{position:fixed;right:0;top:38%;transform:translateY(-50%);z-index:102;padding:8px 4px;background:var(--panel);border:1px solid var(--border);border-right:none;border-radius:6px 0 0 6px;display:flex;flex-direction:column;gap:4px;align-items:center}
+body.day-mode .speed-control{background:var(--panel-day);border-color:var(--border-day)}
+.speed-label{font-size:10px;color:var(--text-dim);margin-bottom:2px}
+body.day-mode .speed-label{color:var(--text-dim-day)}
+.speed-btn{padding:4px 8px;border-radius:4px;font-size:11px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer;min-width:36px;transition:all .2s}
+.speed-btn:hover{border-color:var(--accent);color:var(--accent)}
+body.day-mode .speed-btn{color:var(--text-day);border-color:var(--border-day)}
+.speed-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+body.day-mode .speed-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.log-toggle{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:101;padding:8px 4px;background:var(--panel);border:1px solid var(--border);border-right:none;border-radius:6px 0 0 6px;cursor:pointer;font-size:12px;writing-mode:vertical-rl;color:var(--text-dim)}
+body.day-mode .log-toggle{background:var(--panel-day);border-color:var(--border-day);color:var(--text-dim-day)}
+.scroll-hint{font-size:11px;color:var(--text-dim);text-align:center;padding:4px}
+body.day-mode .scroll-hint{color:var(--text-dim-day)}
+
+/* 局势分析面板 */
+.situation-panel{background:var(--panel);border-top:1px solid var(--border);transition:background .6s}
+body.day-mode .situation-panel{background:var(--panel-day);border-color:var(--border-day)}
+.situation-toggle{padding:10px 14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-size:12px;font-weight:600;color:var(--text);transition:background .2s}
+.situation-toggle:hover{background:rgba(255,255,255,.04)}
+body.day-mode .situation-toggle{color:var(--text-day)}
+body.day-mode .situation-toggle:hover{background:rgba(0,0,0,.03)}
+.situation-arrow{font-size:10px;transition:transform .3s}
+.situation-arrow.collapsed{transform:rotate(-90deg)}
+.situation-content{padding:0 12px 12px;max-height:400px;overflow-y:auto;transition:max-height .3s}
+.situation-content.collapsed{max-height:0;overflow:hidden;padding:0 12px}
+.situation-section{margin-bottom:12px}
+.situation-title{font-size:11px;color:var(--text-dim);margin-bottom:6px;font-weight:600}
+body.day-mode .situation-title{color:var(--text-dim-day)}
+
+/* 存活统计 */
+.alive-stats{display:flex;gap:8px}
+.alive-stat{flex:1;text-align:center;padding:6px 4px;border-radius:6px;background:rgba(255,255,255,.04);border:1px solid transparent}
+body.day-mode .alive-stat{background:rgba(0,0,0,.03)}
+.alive-stat-number{font-size:16px;font-weight:700;margin-bottom:2px}
+.alive-stat-label{font-size:10px;color:var(--text-dim)}
+body.day-mode .alive-stat-label{color:var(--text-dim-day)}
+.alive-stat.wolf{border-color:var(--wolf);color:var(--wolf)}
+.alive-stat.good{border-color:var(--villager);color:var(--villager)}
+.alive-stat.total{border-color:var(--accent2);color:var(--accent2)}
+
+/* 发言热力图 */
+.speech-heatmap{display:flex;flex-direction:column;gap:3px}
+.heat-item{display:flex;align-items:center;gap:6px;font-size:11px}
+.heat-name{width:36px;text-align:right;flex-shrink:0}
+.heat-bar{flex:1;height:14px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;position:relative}
+body.day-mode .heat-bar{background:rgba(0,0,0,.04)}
+.heat-fill{height:100%;border-radius:3px;transition:width .5s ease}
+.heat-count{width:20px;text-align:right;color:var(--text-dim);font-size:10px}
+body.day-mode .heat-count{color:var(--text-dim-day)}
+.heat-fill.mentioned{background:var(--accent2)}
+.heat-fill.suspected{background:var(--danger)}
+.heat-fill.defended{background:var(--success)}
+
+/* 站边关系 */
+.alignment-chart{display:flex;flex-direction:column;gap:4px}
+.align-item{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:4px;background:rgba(255,255,255,.03);font-size:11px}
+body.day-mode .align-item{background:rgba(0,0,0,.02)}
+.align-player{width:40px;font-weight:600;flex-shrink:0}
+.align-tag{padding:1px 6px;border-radius:3px;font-size:10px;font-weight:600}
+.align-tag.good{background:rgba(82,165,92,.2);color:var(--villager)}
+.align-tag.wolf{background:rgba(212,56,92,.2);color:var(--wolf)}
+.align-tag.unknown{background:rgba(107,125,143,.2);color:var(--text-dim)}
+.align-reason{flex:1;color:var(--text-dim);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.day-mode .align-reason{color:var(--text-dim-day)}
+
+/* ============ 新手教程系统 ============ */
+/* 交互式教程模式：overlay 背景透明、不拦截鼠标事件 */
+.tutorial-overlay.interactive{background:transparent;pointer-events:none}
+
+/* 快速规则模式：overlay 半透明暗化 */
+.tutorial-overlay.rules{background:rgba(0,0,0,.7)}
+.tutorial-overlay.hidden{opacity:0;pointer-events:none}
+
+/* 教程弹窗通用 */
+.tutorial-modal{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:28px 32px;min-width:420px;max-width:520px;z-index:2001;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+body.day-mode .tutorial-modal{background:var(--panel-day);border-color:var(--border-day);box-shadow:0 20px 60px rgba(0,0,0,.1)}
+
+/* 入口提示弹窗 */
+.tutorial-entry-modal{text-align:center;padding:32px 40px}
+.tutorial-entry-modal h3{font-size:20px;margin-bottom:12px;color:var(--accent)}
+.tutorial-entry-modal p{font-size:14px;color:var(--text-dim);margin-bottom:20px;line-height:1.6}
+.tutorial-entry-btns{display:flex;gap:12px;justify-content:center}
+.tutorial-btn{padding:10px 20px;border-radius:8px;border:none;cursor:pointer;font-size:14px;font-weight:500;transition:all .2s}
+.tutorial-btn.primary{background:var(--accent);color:#fff}
+.tutorial-btn.primary:hover{background:#d96a3a}
+.tutorial-btn.ghost{background:rgba(255,255,255,.1);color:var(--text-dim);border:1px solid var(--border)}
+body.day-mode .tutorial-btn.ghost{background:rgba(0,0,0,.05);color:var(--text-dim-day);border-color:var(--border-day)}
+.tutorial-btn.ghost:hover{background:rgba(255,255,255,.15)}
+.tutorial-close{position:absolute;top:12px;right:16px;width:28px;height:28px;border-radius:50%;border:none;background:rgba(255,255,255,.1);color:var(--text-dim);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.tutorial-close:hover{background:rgba(255,255,255,.2);color:var(--text)}
+body.day-mode .tutorial-close{background:rgba(0,0,0,.08);color:var(--text-dim-day)}
+body.day-mode .tutorial-close:hover{background:rgba(0,0,0,.15);color:var(--text-day)}
+
+/* 快速规则卡片 */
+.tutorial-card-stack{position:relative;width:100%;height:320px}
+.tutorial-card{position:absolute;top:0;left:0;width:100%;height:100%;background:var(--bg-night2);border:1px solid var(--border);border-radius:12px;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;transition:transform .4s,opacity .4s;transform:translateX(0);opacity:1}
+body.day-mode .tutorial-card{background:var(--bg-day2);border-color:var(--border-day)}
+.tutorial-card.prev{transform:translateX(-110%);opacity:0}
+.tutorial-card.next{transform:translateX(110%);opacity:0}
+.tutorial-card h4{font-size:18px;margin:12px 0 8px;color:var(--accent)}
+.tutorial-card p{text-align:center;font-size:13px;color:var(--text-dim);line-height:1.7;margin-top:8px}
+.tutorial-card .card-icon{font-size:48px;margin-bottom:4px}
+.tutorial-card-dots{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.tutorial-dot{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.2);cursor:pointer;transition:all .2s}
+body.day-mode .tutorial-dot{background:rgba(0,0,0,.15)}
+.tutorial-dot.active{background:var(--accent)}
+.tutorial-nav-btn{padding:8px 16px;border-radius:6px;border:1px solid var(--border);background:rgba(255,255,255,.05);color:var(--text);cursor:pointer;font-size:13px;transition:all .2s}
+body.day-mode .tutorial-nav-btn{background:rgba(0,0,0,.03);color:var(--text-day);border-color:var(--border-day)}
+.tutorial-nav-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tutorial-card-footer{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:12px}
+
+/* 选择模式界面 */
+.tutorial-mode-select{display:flex;flex-direction:column;gap:16px}
+.tutorial-mode-card{padding:20px;border:1px solid var(--border);border-radius:12px;cursor:pointer;transition:all .2s;background:rgba(255,255,255,.03)}
+body.day-mode .tutorial-mode-card{background:rgba(0,0,0,.02);border-color:var(--border-day)}
+.tutorial-mode-card:hover{border-color:var(--accent);background:rgba(232,121,74,.06)}
+.tutorial-mode-card h4{font-size:16px;margin-bottom:6px;color:var(--text)}
+.tutorial-mode-card p{font-size:13px;color:var(--text-dim);margin:0}
+
+/* 气泡引导 */
+.tutorial-bubble{position:fixed;background:var(--panel);border:2px solid var(--accent);border-radius:12px;padding:16px 18px;max-width:300px;z-index:2002;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+body.day-mode .tutorial-bubble{background:var(--panel-day);box-shadow:0 8px 24px rgba(0,0,0,.15)}
+.tutorial-bubble::after{content:'';position:absolute;width:0;height:0}
+.tutorial-bubble.bottom::after{top:-10px;left:30px;border-left:10px solid transparent;border-right:10px solid transparent;border-bottom:10px solid var(--accent)}
+.tutorial-bubble.top::after{bottom:-10px;left:30px;border-left:10px solid transparent;border-right:10px solid transparent;border-top:10px solid var(--accent)}
+.tutorial-bubble.left::after{right:-10px;top:30px;border-top:10px solid transparent;border-bottom:10px solid transparent;border-left:10px solid var(--accent)}
+.tutorial-bubble.right::after{left:-10px;top:30px;border-top:10px solid transparent;border-bottom:10px solid transparent;border-right:10px solid var(--accent)}
+.tutorial-bubble h5{font-size:14px;margin-bottom:6px;color:var(--accent)}
+.tutorial-bubble p{font-size:13px;color:var(--text-dim);line-height:1.6;margin:0}
+.tutorial-bubble .bubble-next-btn{margin-top:10px;padding:6px 14px;border-radius:6px;border:none;background:var(--accent);color:#fff;font-size:12px;cursor:pointer;float:right}
+
+/* 全屏暗化层 */
+.tutorial-dim-layer{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);z-index:2001;pointer-events:none}
+body.day-mode .tutorial-dim-layer{background:rgba(0,0,0,.5)}
+
+/* 高亮元素框 - 用outline替代box-shadow，避免浏览器裁剪 */
+.tutorial-spotlight{position:fixed;z-index:2003;border:3px solid var(--accent);border-radius:8px;transition:all .4s;pointer-events:none;box-shadow:0 0 20px rgba(232,121,74,.3),inset 0 0 0 9999px rgba(0,0,0,0)}
+
+/* 一键发言按钮 */
+.quick-speech-bar{display:flex;gap:6px;margin-bottom:8px;flex-wrap:nowrap;justify-content:stretch}
+.quick-speech-btn{flex:1;padding:6px 8px;border-radius:6px;border:1px solid var(--border);background:rgba(255,255,255,.08);color:var(--text);cursor:pointer;font-size:11px;line-height:1.4;transition:all .2s;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal}
+body.day-mode .quick-speech-btn{background:rgba(0,0,0,.05);color:var(--text-day);border-color:var(--border-day)}
+.quick-speech-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+.tutorial-entry-btn{padding:8px 16px;border-radius:6px;border:1px solid var(--border);background:rgba(255,255,255,.06);color:var(--text-dim);cursor:pointer;font-size:13px;transition:all .2s;margin-right:8px}
+body.day-mode .tutorial-entry-btn{background:rgba(0,0,0,.04);color:var(--text-dim-day);border-color:var(--border-day)}
+.tutorial-entry-btn:hover{background:rgba(232,121,74,.12);color:var(--accent);border-color:var(--accent)}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="sidebar panel">
+    <div class="sidebar-header">
+      <span>玩家列表</span>
+      <span class="day-badge" id="dayBadge">准备中</span>
+    </div>
+    <div class="players-list" id="playersList"></div>
+    <!-- 局势分析面板 -->
+    <div class="situation-panel" id="situationPanel">
+      <div class="situation-toggle" onclick="toggleSituationPanel()">
+        <span>📊 局势分析</span>
+        <span class="situation-arrow collapsed" id="situationArrow">▼</span>
+      </div>
+      <div class="situation-content collapsed" id="situationContent">
+        <!-- 存活统计 -->
+        <div class="situation-section">
+          <div class="situation-title">存活统计</div>
+          <div class="alive-stats" id="aliveStats"></div>
+        </div>
+        <!-- 发言热力图 -->
+        <div class="situation-section">
+          <div class="situation-title">发言热力</div>
+          <div class="speech-heatmap" id="speechHeatmap"></div>
+        </div>
+        <!-- 站边关系 -->
+        <div class="situation-section">
+          <div class="situation-title">站边关系</div>
+          <div class="alignment-chart" id="alignmentChart"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="main-area">
+    <div class="top-bar panel">
+      <div>
+        <div class="phase-label" id="phaseLabel">AI 狼人杀</div>
+        <div class="phase-sub" id="phaseSub">点击右上角按钮开始游戏</div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="tutorial-entry-btn" id="tutorialBtn" onclick="showTutorialModeSelect()">新手教程</button>
+        <button class="btn btn-primary" id="startBtn" onclick="startGame()">开始游戏</button>
+      </div>
+    </div>
+    <div class="chat-area" id="chatArea">
+      <div class="msg system">欢迎来到 AI 狼人杀 · 9 人经典局</div>
+      <div class="msg system">3 狼人 · 预言家 · 女巫 · 猎人 · 3 平民</div>
+      <div class="msg system">你将与 8 个 AI 角色一同参与游戏，身份随机分配</div>
+    </div>
+    <div class="action-bar hidden" id="actionBar"></div>
+  </div>
+</div>
+<div class="settings-btn" onclick="toggleSettings()">设置</div>
+<div class="speed-control" id="speedControl">
+  <div class="speed-label">速度</div>
+  <button class="speed-btn active" id="spd1" onclick="setSpeed(1)">1x</button>
+  <button class="speed-btn" id="spd2" onclick="setSpeed(2)">2x</button>
+  <button class="speed-btn" id="spd4" onclick="setSpeed(4)">4x</button>
+  <button class="speed-btn" id="spd8" onclick="setSpeed(8)">跳</button>
+</div>
+<div class="log-toggle" id="logToggle" onclick="toggleLog()">游戏日志</div>
+<div class="log-panel" id="logPanel">
+  <div class="log-header">
+    <span>游戏日志</span>
+    <span style="cursor:pointer;font-size:16px" onclick="toggleLog()">x</span>
+  </div>
+  <div class="log-content" id="logContent"></div>
+</div>
+<div class="modal-overlay hidden" id="modalOverlay">
+  <div class="modal" id="modal"></div>
+</div>
+<div class="phase-transition hidden" id="phaseTransition">
+  <div class="pt-icon" id="ptIcon">🌙</div>
+  <div class="pt-title" id="ptTitle"></div>
+  <div class="pt-sub" id="ptSub"></div>
+</div>
+
+<!-- 设置面板 -->
+<div class="settings-overlay hidden" id="settingsOverlay" onclick="hideSettings(event)">
+  <div class="settings-panel" onclick="event.stopPropagation()">
+    <div class="settings-header">
+      <h3>⚙️ 设置</h3>
+      <span class="settings-close" onclick="toggleSettings()">×</span>
+    </div>
+    <div class="settings-body">
+      <div class="setting-group">
+        <label class="setting-label">🤖 AI 模式</label>
+        <div class="setting-desc" style="margin-bottom:8px">使用 DeepSeek API 生成 AI 发言与思考</div>
+      </div>
+      <div class="setting-group" id="apiSettings">
+        <label class="setting-label">API Key</label>
+        <input type="password" class="setting-input" id="apiKeyInput" placeholder="sk-..." onchange="saveApiKey()">
+        <label class="setting-label" style="margin-top:10px">API 端点</label>
+        <input type="text" class="setting-input" id="proxyUrlInput" value="https://tokendance.space/gateway/v1/chat/completions" onchange="saveProxyUrl()">
+        <label class="setting-label" style="margin-top:10px">模型名称</label>
+        <input type="text" class="setting-input" id="modelInput" value="deepseek-v4-flash-0731" onchange="saveModelName()">
+        <div class="setting-hint" style="margin-top:6px">默认模型: deepseek-v4-flash-0731</div>
+        <div class="setting-hint">首次使用请在上方输入 API Key</div>
+      </div>
+      <div class="setting-group">
+        <label class="setting-label">💰 成本控制</label>
+        <div class="setting-row">
+          <label class="switch">
+            <input type="checkbox" id="limitApiCalls" checked onchange="saveApiLimit()">
+            <span class="slider"></span>
+          </label>
+          <span class="setting-desc">仅第2天起调用 API</span>
+        </div>
+      </div>
+      <div class="setting-group">
+        <label class="setting-label">🔊 音效设置</label>
+        <div class="setting-row">
+          <label class="switch">
+            <input type="checkbox" id="soundEnabled" onchange="toggleSound()">
+            <span class="slider"></span>
+          </label>
+          <span class="setting-desc">启用音效增强沉浸感</span>
+        </div>
+        <div class="setting-row" style="margin-top:10px">
+          <span class="setting-desc">音效音量</span>
+          <input type="range" min="0" max="100" value="50" id="soundVolume" class="setting-slider" onchange="setVolume(this.value)">
+        </div>
+      </div>
+      <div class="api-status" id="apiStatus">
+        <span class="status-dot offline"></span>
+        <span id="apiStatusText">未连接</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== 配置区 ====================
+const ROLES = {
+  WOLF: 'wolf', SEER: 'seer', WITCH: 'witch', HUNTER: 'hunter', VILLAGER: 'villager'
+};
+const ROLE_NAMES = {wolf:'狼人',seer:'预言家',witch:'女巫',hunter:'猎人',villager:'平民'};
+const ROLE_COLORS = {wolf:'wolf',seer:'seer',witch:'witch',hunter:'hunter',villager:'villager'};
+const ROLE_DESC = {
+  wolf:'每晚与队友共同选择击杀一人，白天伪装好人',
+  seer:'每晚查验一人身份，白天可报出查验结果',
+  witch:'拥有解药(救人)和毒药(毒人)各一瓶，同晚不可同时使用',
+  hunter:'被投票或被狼杀时可开枪带走一人(被毒杀除外)',
+  villager:'无特殊技能，白天通过发言和投票放逐狼人'
+};
+const PERSONALITIES = [
+  {name:'激进派',talkStyle:'direct',aggression:0.85,logic:0.5,deception:0.6,mistakeRate:0.15,intros:['我第一个说','别废话','直接来']},
+  {name:'侦探派',talkStyle:'analytical',aggression:0.4,logic:0.9,deception:0.5,mistakeRate:0.05,intros:['分析一下昨晚的局势','从逻辑上来说','我梳理一下时间线']},
+  {name:'老油条',talkStyle:'cautious',aggression:0.3,logic:0.75,deception:0.8,mistakeRate:0.1,intros:['我先听听大家说','不急','慢慢来']},
+  {name:'情绪派',talkStyle:'emotional',aggression:0.6,logic:0.35,deception:0.4,mistakeRate:0.25,intros:['天哪','我真的无语了','你们怎么能这样']},
+  {name:'嚣张派',talkStyle:'aggressive',aggression:0.9,logic:0.55,deception:0.7,mistakeRate:0.12,intros:['哈','就这','你们不行']},
+  {name:'老好人',talkStyle:'diplomatic',aggression:0.2,logic:0.6,deception:0.45,mistakeRate:0.15,intros:['大家别急','冷静一下','我觉得都有道理']},
+  {name:'跟风派',talkStyle:'follower',aggression:0.35,logic:0.4,deception:0.5,mistakeRate:0.2,intros:['嗯','我觉得...','怎么说呢']},
+  {name:'萌新派',talkStyle:'newbie',aggression:0.3,logic:0.25,deception:0.3,mistakeRate:0.35,intros:['额','我不太确定','好像是这样吧']}
+];
+
+// ==================== 游戏状态 ====================
+let G = null;
+
+// ==================== 音效引擎 ====================
+const SoundEngine = {
+  ctx: null,
+  masterGain: null,
+  ambientOscillators: [],
+  enabled: false,
+  volume: 0.5,
+
+  init() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (!this.masterGain) {
+      this.masterGain = this.ctx.createGain();
+      this.masterGain.gain.value = this.volume;
+      this.masterGain.connect(this.ctx.destination);
+    }
+    // 恢复设置
+    const savedVol = localStorage.getItem('soundVolume');
+    const savedOn = localStorage.getItem('soundEnabled');
+    if (savedVol !== null) this.volume = parseFloat(savedVol);
+    if (savedOn !== null) this.enabled = savedOn === 'true';
+    this.applySettings();
+  },
+
+  applySettings() {
+    if (this.masterGain) {
+      this.masterGain.gain.value = this.enabled ? this.volume : 0;
+    }
+    const btn = document.getElementById('soundEnabled');
+    if (btn) btn.checked = this.enabled;
+    const vol = document.getElementById('soundVolume');
+    if (vol) vol.value = Math.round(this.volume * 100);
+  },
+
+  _ensureCtx() {
+    if (!this.ctx) this.init();
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  },
+
+  play(type, opts = {}) {
+    if (!this.enabled) return;
+    this._ensureCtx();
+    const now = this.ctx.currentTime;
+    const dur = opts.duration || 0.5;
+    const freq = opts.freq || 440;
+
+    switch (type) {
+      case 'wolfKill': {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(200, now);
+        osc.frequency.exponentialRampToValueAtTime(60, now + dur);
+        gain.gain.setValueAtTime(this.volume * 0.6, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + dur);
+        break;
+      }
+      case 'rooster': {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(800, now);
+        osc.frequency.linearRampToValueAtTime(1200, now + 0.1);
+        osc.frequency.linearRampToValueAtTime(600, now + 0.2);
+        gain.gain.setValueAtTime(this.volume * 0.5, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.3);
+        break;
+      }
+      case 'bell': {
+        const f = [880, 1100, 1320];
+        f.forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(this.volume * 0.3 * (1 - i * 0.2), now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur * (1 + i * 0.3));
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now);
+          osc.stop(now + dur * (1 + i * 0.3));
+        });
+        break;
+      }
+      case 'win': {
+        [523, 659, 784, 1047].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0, now + i * 0.15);
+          gain.gain.linearRampToValueAtTime(this.volume * 0.4, now + i * 0.15 + 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.15 + 0.8);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now + i * 0.15);
+          osc.stop(now + i * 0.15 + 0.8);
+        });
+        break;
+      }
+      case 'lose': {
+        [440, 415, 392, 370].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0, now + i * 0.25);
+          gain.gain.linearRampToValueAtTime(this.volume * 0.4, now + i * 0.25 + 0.05);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.25 + 0.6);
+          osc.connect(gain);
+          gain.connect(this.masterGain);
+          osc.start(now + i * 0.25);
+          osc.stop(now + i * 0.25 + 0.6);
+        });
+        break;
+      }
+      case 'click': {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1200, now);
+        osc.frequency.exponentialRampToValueAtTime(800, now + 0.05);
+        gain.gain.setValueAtTime(this.volume * 0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.08);
+        break;
+      }
+    }
+  },
+
+  startAmbient(type) {
+    if (!this.enabled) return;
+    this._ensureCtx();
+    this.stopAmbient();
+
+    if (type === 'night') {
+      // 棕色噪音模拟夜晚风声
+      const bufferSize = this.ctx.sampleRate * 2;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        lastOut = (lastOut + (0.02 * white)) / 1.02;
+        lastOut *= 3.5;
+        data[i] = lastOut;
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+      const noiseGain = this.ctx.createGain();
+      noiseGain.gain.value = this.volume * 0.08;
+      noise.connect(noiseGain);
+      noiseGain.connect(this.masterGain);
+      noise.start();
+      this.ambientOscillators.push(noise, noiseGain);
+
+      // 随机虫鸣
+      this._scheduleCrickets();
+    } else if (type === 'day') {
+      // 粉红噪音模拟白天人群嘈杂
+      const bufferSize = this.ctx.sampleRate * 2;
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        data[i] = b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362;
+        data[i] *= 0.05;
+        b6 = white * 0.115926;
+      }
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+      const noiseGain = this.ctx.createGain();
+      noiseGain.gain.value = this.volume * 0.05;
+      noise.connect(noiseGain);
+      noiseGain.connect(this.masterGain);
+      noise.start();
+      this.ambientOscillators.push(noise, noiseGain);
+    }
+  },
+
+  stopAmbient() {
+    this.ambientOscillators.forEach(node => {
+      try { node.stop && node.stop(); node.disconnect(); } catch (e) {}
+    });
+    this.ambientOscillators = [];
+    if (this._cricketTimeout) clearTimeout(this._cricketTimeout);
+  },
+
+  _scheduleCrickets() {
+    if (!this.enabled || !this.ctx) return;
+    const delay = 2000 + Math.random() * 6000;
+    this._cricketTimeout = setTimeout(() => {
+      if (!this.enabled) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(4000 + Math.random() * 2000, now);
+      gain.gain.setValueAtTime(this.volume * 0.03, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      osc.connect(gain);
+      gain.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.15);
+      this._scheduleCrickets();
+    }, delay);
+  },
+
+  setEnabled(v) {
+    this.enabled = v;
+    localStorage.setItem('soundEnabled', v);
+    this.applySettings();
+    if (!v) this.stopAmbient();
+  },
+
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, v / 100));
+    localStorage.setItem('soundVolume', this.volume);
+    if (this.masterGain) this.masterGain.gain.value = this.enabled ? this.volume : 0;
+  }
+};
+
+// 音效控制函数
+function toggleSound() {
+  const el = document.getElementById('soundEnabled');
+  SoundEngine.setEnabled(el ? el.checked : true);
+}
+function setVolume(v) {
+  SoundEngine.setVolume(v);
+}
+
+function initGame() {
+  G = {
+    players: [],
+    day: 0,
+    phase: 'init',
+    nightActions: {},
+    witchUsed: {save:false,poison:false},
+    seerChecks: [],
+    votes: {},
+    speeches: [],
+    deadThisNight: null,
+    deadThisVote: null,
+    poisonedThisNight: null,
+    savedThisNight: false,
+    wolfTarget: null,
+    seerTarget: null,
+    witchSaveTarget: null,
+    witchPoisonTarget: null,
+    hunterTarget: null,
+    speakingOrder: [],
+    currentSpeakerIndex: 0,
+    gameOver: false,
+    log: [],
+    pendingHunter: null,
+    _aiWolfTarget: null,
+    speed: 1
+  };
+  hideModal();
+  const pt = document.getElementById('phaseTransition');
+  if (pt) pt.classList.add('hidden');
+  const so = document.getElementById('settingsOverlay');
+  if (so) so.classList.add('hidden');
+}
+
+// ==================== 核心辅助函数 ====================
+function createPlayers() {
+  const names = ['张三','李四','王五','赵六','孙七','周八','吴九','郑十'];
+  const roles = ['wolf','wolf','wolf','seer','witch','hunter','villager','villager','villager'];
+  const shuffledRoles = shuffle(roles);
+  const shuffledNames = shuffle(names);
+  const players = [];
+  for (let i = 0; i < 9; i++) {
+    const isHuman = i === 0;
+    const personality = isHuman ? null : rand(PERSONALITIES);
+    players.push({
+      id: i,
+      name: isHuman ? '你' : shuffledNames[i - 1],
+      role: shuffledRoles[i],
+      alive: true,
+      isHuman: isHuman,
+      personality: personality,
+      suspicion: {},
+      memory: { claims: [], mySpeeches: [], lastCheck: null }
+    });
+  }
+  for (const p of players) {
+    for (const q of players) {
+      if (p.id !== q.id) p.suspicion[q.id] = 50;
+    }
+  }
+  return players;
+}
+
+function renderPlayers() {
+  const container = document.getElementById('playersList');
+  if (!container) return;
+  container.innerHTML = '';
+  for (const p of G.players) {
+    const div = document.createElement('div');
+    div.className = `player-card${p.isHuman ? ' you' : ''}${!p.alive ? ' dead' : ''}`;
+    div.id = `pc-${p.id}`;
+    const avatar = document.createElement('div');
+    avatar.className = `player-avatar ${!p.alive ? 'unknown' : (p.isHuman ? 'unknown' : p.role)}`;
+    avatar.textContent = p.name[0];
+    const info = document.createElement('div');
+    info.className = 'player-info';
+    const name = document.createElement('div');
+    name.className = 'player-name';
+    name.textContent = p.name + (p.isHuman ? ' (你)' : '');
+    const status = document.createElement('div');
+    status.className = 'text-dim';
+    status.style.fontSize = '11px';
+    status.textContent = p.alive ? '存活' : '已死亡';
+    status.style.color = p.alive ? 'var(--success)' : 'var(--danger)';
+    // 人类玩家是狼人时，标记狼人队友
+    const human = getHuman();
+    if (human && human.role === ROLES.WOLF && p.role === ROLES.WOLF && !p.isHuman && p.alive) {
+      const tag = document.createElement('div');
+      tag.className = 'text-dim';
+      tag.style.fontSize = '11px';
+      tag.style.color = 'var(--wolf)';
+      tag.style.marginTop = '2px';
+      tag.textContent = '🐺 队友';
+      info.appendChild(tag);
+    }
+    info.appendChild(name);
+    info.appendChild(status);
+    div.appendChild(avatar);
+    div.appendChild(info);
+    container.appendChild(div);
+  }
+  // 更新局势分析面板
+  renderSituationPanel();
+}
+
+function getHuman() { return G.players.find(p => p.isHuman); }
+function getPlayer(id) { return G.players.find(p => p.id === id); }
+function alivePlayers() { return G.players.filter(p => p.alive); }
+function aliveWolves() { return G.players.filter(p => p.alive && p.role === ROLES.WOLF); }
+function aliveGood() { return G.players.filter(p => p.alive && p.role !== ROLES.WOLF); }
+
+// ==================== 局势分析面板 ====================
+let situationPanelCollapsed = true;
+
+function toggleSituationPanel() {
+  situationPanelCollapsed = !situationPanelCollapsed;
+  const content = document.getElementById('situationContent');
+  const arrow = document.getElementById('situationArrow');
+  if (content) {
+    if (situationPanelCollapsed) {
+      content.classList.add('collapsed');
+    } else {
+      content.classList.remove('collapsed');
+    }
+  }
+  if (arrow) {
+    if (situationPanelCollapsed) {
+      arrow.classList.add('collapsed');
+    } else {
+      arrow.classList.remove('collapsed');
+    }
+  }
+}
+
+function renderSituationPanel() {
+  const content = document.getElementById('situationContent');
+  if (!content) return;
+  
+  // 无论 day 是多少，都重建子容器结构，确保它们存在
+  content.innerHTML = `
+    <div class="situation-section">
+      <div class="situation-title">存活统计</div>
+      <div class="alive-stats" id="aliveStats"></div>
+    </div>
+    <div class="situation-section">
+      <div class="situation-title">发言热力</div>
+      <div class="speech-heatmap" id="speechHeatmap"></div>
+    </div>
+    <div class="situation-section">
+      <div class="situation-title">站边关系</div>
+      <div class="alignment-chart" id="alignmentChart"></div>
+    </div>
+  `;
+  
+  if (G.day === 0) {
+    // 游戏开始前，清空数据并显示提示
+    document.getElementById('aliveStats').innerHTML = '<div style="font-size:11px;color:var(--text-dim);padding:4px 0">点击「开始游戏」后显示数据</div>';
+    document.getElementById('speechHeatmap').innerHTML = '<div style="font-size:11px;color:var(--text-dim);padding:4px 0">点击「开始游戏」后显示数据</div>';
+    document.getElementById('alignmentChart').innerHTML = '<div style="font-size:11px;color:var(--text-dim);padding:4px 0">点击「开始游戏」后显示数据</div>';
+    return;
+  }
+  
+  renderAliveStats();
+  renderSpeechHeatmap();
+  renderAlignmentChart();
+}
+
+function renderAliveStats() {
+  const container = document.getElementById('aliveStats');
+  if (!container) return;
+  
+  const aliveWolfCount = aliveWolves().length;
+  const aliveGoodCount = aliveGood().length;
+  const aliveTotal = alivePlayers().length;
+  
+  container.innerHTML = `
+    <div class="alive-stat wolf">
+      <div class="alive-stat-number">${aliveWolfCount}</div>
+      <div class="alive-stat-label">狼人</div>
+    </div>
+    <div class="alive-stat good">
+      <div class="alive-stat-number">${aliveGoodCount}</div>
+      <div class="alive-stat-label">好人</div>
+    </div>
+    <div class="alive-stat total">
+      <div class="alive-stat-number">${aliveTotal}</div>
+      <div class="alive-stat-label">存活</div>
+    </div>
+  `;
+}
+
+function renderSpeechHeatmap() {
+  const container = document.getElementById('speechHeatmap');
+  if (!container) return;
+  
+  // 统计每个玩家被提及、被怀疑、被辩护的次数
+  const stats = {};
+  for (const p of G.players) {
+    stats[p.id] = { mentioned: 0, suspected: 0, defended: 0 };
+  }
+  
+  // 关键词定义
+  const suspectKeywords = ['怀疑', '像狼', '投他', '刀', '狼人', '假的', '悍跳', '有问题', '可疑', '不对劲', '不是好人'];
+  const defendKeywords = ['相信', '好人', '站边', '支持', '保', '不是狼', '好人面', '像好人', '可信'];
+  
+  for (const s of G.speeches) {
+    const speaker = G.players.find(p => p.id === s.speakerId);
+    if (!speaker || !speaker.alive) continue;
+    
+    const text = s.text || '';
+    for (const p of G.players) {
+      if (p.id === s.speakerId) continue; // 不统计自己提到自己
+      if (!p.alive) continue; // 不统计已死亡玩家
+      
+      if (text.includes(p.name)) {
+        stats[p.id].mentioned++;
+        
+        // 检查上下文 20 字范围内是否有怀疑/辩护关键词
+        const idx = text.indexOf(p.name);
+        const context = text.substring(Math.max(0, idx - 20), Math.min(text.length, idx + p.name.length + 20));
+        
+        if (suspectKeywords.some(kw => context.includes(kw))) {
+          stats[p.id].suspected++;
+        } else if (defendKeywords.some(kw => context.includes(kw))) {
+          stats[p.id].defended++;
+        }
+      }
+    }
+  }
+  
+  // 找出最大值用于归一化
+  let maxMentioned = 1, maxSuspected = 1, maxDefended = 1;
+  for (const id in stats) {
+    maxMentioned = Math.max(maxMentioned, stats[id].mentioned);
+    maxSuspected = Math.max(maxSuspected, stats[id].suspected);
+    maxDefended = Math.max(maxDefended, stats[id].defended);
+  }
+  
+  // 按存活状态排序：存活在前，已死亡置底
+  const sortedPlayers = [...G.players].sort((a, b) => {
+    if (a.alive && !b.alive) return -1;
+    if (!a.alive && b.alive) return 1;
+    return 0;
+  });
+  
+  let html = '';
+  for (const p of sortedPlayers) {
+    const s = stats[p.id];
+    const opacity = p.alive ? 1 : 0.4;
+    
+    html += `
+      <div class="heat-item" style="opacity:${opacity}">
+        <div class="heat-name">${p.name}</div>
+        <div class="heat-bar">
+          <div class="heat-fill mentioned" style="width:${(s.mentioned / maxMentioned * 100)}%"></div>
+        </div>
+        <div class="heat-count">${s.mentioned}</div>
+      </div>
+      <div class="heat-item" style="opacity:${opacity};margin-left:42px">
+        <div class="heat-bar">
+          <div class="heat-fill suspected" style="width:${(s.suspected / maxSuspected * 100)}%"></div>
+        </div>
+        <div class="heat-count" style="color:var(--danger)">${s.suspected}</div>
+      </div>
+      <div class="heat-item" style="opacity:${opacity};margin-left:42px">
+        <div class="heat-bar">
+          <div class="heat-fill defended" style="width:${(s.defended / maxDefended * 100)}%"></div>
+        </div>
+        <div class="heat-count" style="color:var(--success)">${s.defended}</div>
+      </div>
+    `;
+  }
+  
+  container.innerHTML = html;
+}
+
+function renderAlignmentChart() {
+  const container = document.getElementById('alignmentChart');
+  if (!container) return;
+  
+  // 基于最近发言判断站边
+  const alignment = {};
+  for (const p of G.players) {
+    alignment[p.id] = { stance: 'unknown', reason: '' };
+  }
+  
+  // 统计每个玩家最近 5 条发言的倾向
+  const suspectKeywords = ['怀疑', '像狼', '投他', '刀', '狼人', '假的', '悍跳', '有问题', '可疑', '不对劲', '不是好人', '像坏人'];
+  const goodKeywords = ['相信', '好人', '站边', '支持', '保', '不是狼', '好人面', '像好人', '可信', '正义'];
+  
+  for (const p of G.players) {
+    if (!p.alive) {
+      alignment[p.id] = { stance: 'dead', reason: '已出局' };
+      continue;
+    }
+    
+    const playerSpeeches = G.speeches.filter(s => s.speakerId === p.id);
+    if (playerSpeeches.length === 0) {
+      alignment[p.id] = { stance: 'unknown', reason: '暂无发言' };
+      continue;
+    }
+    
+    let suspectCount = 0;
+    let goodCount = 0;
+    
+    for (const s of playerSpeeches) {
+      const text = s.text || '';
+      suspectCount += suspectKeywords.filter(kw => text.includes(kw)).length;
+      goodCount += goodKeywords.filter(kw => text.includes(kw)).length;
+    }
+    
+    if (suspectCount > goodCount * 1.5) {
+      alignment[p.id] = { stance: 'wolf', reason: `攻击性发言 (${suspectCount}次)` };
+    } else if (goodCount > suspectCount * 1.5) {
+      alignment[p.id] = { stance: 'good', reason: `防御性发言 (${goodCount}次)` };
+    } else if (suspectCount > 0 || goodCount > 0) {
+      alignment[p.id] = { stance: 'unknown', reason: `攻防平衡 (${suspectCount}/${goodCount})` };
+    } else {
+      alignment[p.id] = { stance: 'unknown', reason: '倾向不明显' };
+    }
+  }
+  
+  // 按存活状态排序
+  const sortedPlayers = [...G.players].sort((a, b) => {
+    if (a.alive && !b.alive) return -1;
+    if (!a.alive && b.alive) return 1;
+    return 0;
+  });
+  
+  let html = '';
+  for (const p of sortedPlayers) {
+    const a = alignment[p.id];
+    const opacity = p.alive ? 1 : 0.4;
+    const tagClass = a.stance === 'wolf' ? 'wolf' : (a.stance === 'good' ? 'good' : 'unknown');
+    const tagText = a.stance === 'wolf' ? '偏狼人' : (a.stance === 'good' ? '偏好人' : (a.stance === 'dead' ? '已出局' : '不确定'));
+    
+    html += `
+      <div class="align-item" style="opacity:${opacity}">
+        <div class="align-player">${p.name}</div>
+        <div class="align-tag ${tagClass}">${tagText}</div>
+        <div class="align-reason">${a.reason}</div>
+      </div>
+    `;
+  }
+  
+  container.innerHTML = html;
+}
+
+function addMsg(text, type, label) {
+  const container = document.getElementById('chatArea');
+  if (!container) return;
+  const div = document.createElement('div');
+  div.className = `msg ${type}`;
+  if (label) {
+    const lbl = document.createElement('div');
+    lbl.className = 'msg-label';
+    lbl.textContent = label;
+    div.appendChild(lbl);
+  }
+  const content = document.createElement('div');
+  content.textContent = text;
+  div.appendChild(content);
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function addLog(text, type) {
+  G.log.push({ day: G.day, phase: G.phase, text, type, time: Date.now() });
+  const container = document.getElementById('logContent');
+  if (!container) return;
+  const div = document.createElement('div');
+  div.className = `log-item log-${type}`;
+  div.textContent = `[第${G.day}天·${G.phase === 'night' ? '夜' : '昼'}] ${text}`;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function updatePhaseLabel(title, sub) {
+  const titleEl = document.getElementById('phaseTitle');
+  const subEl = document.getElementById('phaseSub');
+  if (titleEl) titleEl.textContent = title;
+  if (subEl) subEl.textContent = sub;
+}
+
+function setActionBar(html, show = true) {
+  const bar = document.getElementById('actionBar');
+  if (!bar) return;
+  bar.innerHTML = html;
+  if (show) bar.classList.remove('hidden');
+  else bar.classList.add('hidden');
+}
+
+// ==================== 工具函数 ====================
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function sleep(ms) { return new Promise(r => setTimeout(r, ms / (G?.speed || 1))); }
+function setSpeed(s) {
+  G.speed = s;
+  document.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('spd' + s).classList.add('active');
+  addMsg(`游戏速度: ${s === 8 ? '跳过动画' : s + 'x'}`, 'event');
+}
+
+async function showPhaseTransition(title, sub, icon) {
+  const el = document.getElementById('phaseTransition');
+  document.getElementById('ptTitle').textContent = title;
+  document.getElementById('ptSub').textContent = sub;
+  document.getElementById('ptIcon').textContent = icon;
+  el.classList.remove('hidden');
+  await sleep(1200);
+  el.classList.add('hidden');
+}
+
+function toggleLog() {
+  document.getElementById('logPanel').classList.toggle('show');
+}
+function showModal(html) {
+  document.getElementById('modal').innerHTML = html;
+  document.getElementById('modalOverlay').classList.remove('hidden');
+  document.getElementById('chatArea').scrollTop = 0;
+}
+function hideModal() {
+  document.getElementById('modalOverlay').classList.add('hidden');
+}
+function setNightMode(isNight) {
+  document.body.classList.toggle('day-mode', !isNight);
+}
+
+// ==================== 游戏开始 ====================
+function startGame() {
+  document.getElementById('startBtn').style.display = 'none';
+  SoundEngine.init();
+  initGame();
+  G.players = createPlayers();
+  renderPlayers();
+  const human = getHuman();
+  addLog('游戏开始', 'day');
+  addLog(`你的身份: ${ROLE_NAMES[human.role]}`, 'day');
+  showRoleReveal(human);
+}
+
+function showRoleReveal(human) {
+  let extra = '';
+  if (human.role === ROLES.WOLF) {
+    const teammates = G.players.filter(p => p.role === ROLES.WOLF && p.id !== human.id);
+    extra = `<div class="wolf-team-list">你的狼人队友: ${teammates.map(t => t.name).join('、')}</div>`;
+  }
+  if (human.role === ROLES.WITCH) {
+    extra = `<div class="witch-info">你拥有解药和毒药各一瓶，同晚不可同时使用</div>`;
+  }
+  showModal(`
+    <h2>你的身份</h2>
+    <div class="role-card ${human.role}">
+      <div class="role-icon">${getRoleIcon(human.role)}</div>
+      <div>${ROLE_NAMES[human.role]}</div>
+      <div class="role-team">${human.role === ROLES.WOLF ? '狼人阵营' : '好人阵营'}</div>
+      <div class="role-desc">${ROLE_DESC[human.role]}</div>
+    </div>
+    ${extra}
+    <button class="modal-btn" onclick="hideModal(); beginFirstNight()">确认</button>
+  `);
+}
+function getRoleIcon(role) {
+  const icons = {wolf:'&#x1F43A;',seer:'&#x1F441;',witch:'&#x1F9D0;',hunter:'&#x1F3AF;',villager:'&#x1F9D1;'};
+  return icons[role] || '?';
+}
+
+// ==================== 夜晚阶段 ====================
+async function beginFirstNight() {
+  G.day = 1;
+  await beginNight();
+}
+
+async function beginNight() {
+  G.phase = 'night';
+  setNightMode(true);
+  SoundEngine.startAmbient('night');
+  updatePhaseLabel(`第${G.day}天 · 夜晚`, '天黑请闭眼...');
+  await showPhaseTransition('天黑请闭眼', '所有人请闭眼，狼人请睁眼...', '🌙');
+  addMsg(`--- 第${G.day}天夜晚 ---`, 'system');
+  addLog(`夜晚开始`, 'night');
+  await sleep(800);
+
+  G.nightActions = {};
+  G.deadThisNight = null;
+  G.poisonedThisNight = null;
+  G.savedThisNight = false;
+  G.wolfTarget = null;
+  G.seerTarget = null;
+  G.witchSaveTarget = null;
+  G.witchPoisonTarget = null;
+
+  await wolfPhase();
+  await seerPhase();
+  await witchPhase();
+  await resolveNight();
+}
+
+async function wolfPhase() {
+  addMsg('狼人请睁眼，选择今晚击杀的目标...', 'msg-night');
+  addLog('狼人行动', 'night');
+  await sleep(600);
+  const human = getHuman();
+  const aliveW = aliveWolves();
+
+  if (human.role === ROLES.WOLF && human.alive) {
+    const teammates = aliveWolves().filter(w => !w.isHuman);
+    if (teammates.length > 0) {
+      G._aiWolfTarget = aiWolvesChooseTarget();
+      addLog(`狼队友建议击杀: ${getPlayer(G._aiWolfTarget).name}`, 'night');
+    }
+    renderPlayers();
+    await humanWolfAction();
+    G._aiWolfTarget = null;
+    renderPlayers();
+  } else {
+    const target = aiWolvesChooseTarget();
+    G.wolfTarget = target;
+    addLog(`狼人选择击杀: ${getPlayer(target).name}`, 'night');
+  }
+  await sleep(400);
+  addMsg('狼人请闭眼', 'msg-night');
+  await sleep(300);
+}
+
+function aiWolvesChooseTarget() {
+  const wolves = aliveWolves();
+  const targets = alivePlayers().filter(p => p.role !== ROLES.WOLF);
+  const scored = targets.map(t => {
+    let score = 30 + Math.random() * 20;
+    if (t.memory.claims && t.memory.claims.some(c => c.type === 'seer_claim')) score += 40;
+    if (t.personality && t.personality.name === '侦探派') score += 15;
+    if (t.personality && t.personality.name === '激进派') score += 10;
+    if (t.personality && t.personality.logic > 0.8) score += 12;
+    return {id: t.id, score};
+  });
+  scored.sort((a,b) => b.score - a.score);
+  if (Math.random() < 0.15) {
+    return rand(scored.slice(0, 3)).id;
+  }
+  return scored[0].id;
+}
+
+async function humanWolfAction() {
+  const targets = alivePlayers().filter(p => p.role !== ROLES.WOLF);
+  const teammates = aliveWolves().filter(w => !w.isHuman);
+  let teammateHint = '';
+  if (teammates.length > 0) {
+    const hint = generateWolfHint(teammates[0], targets);
+    teammateHint = `<div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">${teammates[0].name}: "${hint}"</div>`;
+  }
+  renderPlayers();
+  return new Promise(resolve => {
+    setActionBar(`
+      ${teammateHint}
+      <div style="font-size:13px;margin-bottom:6px">选择今晚要击杀的目标 (橙色虚线 = 队友建议):</div>
+      <div class="target-grid" id="wolfTargets">
+        ${targets.map(t => `<div class="target-btn ${G._aiWolfTarget === t.id ? 'suggested' : ''}" onclick="selectWolfTarget(${t.id})" id="wt-${t.id}">${t.name}${G._aiWolfTarget === t.id ? ' ★' : ''}</div>`).join('')}
+      </div>
+      <button class="btn btn-primary" id="wolfConfirm" onclick="confirmWolfTarget()" disabled>确认</button>
+    `);
+    G._wolfResolve = resolve;
+  });
+}
+
+function generateWolfHint(wolf, targets) {
+  const scored = targets.map(t => {
+    let score = 30;
+    if (t.memory.claims && t.memory.claims.some(c => c.type === 'seer_claim')) score += 40;
+    if (t.personality && t.personality.logic > 0.8) score += 15;
+    return {id: t.id, name: t.name, score};
+  });
+  scored.sort((a,b) => b.score - a.score);
+  const top = scored[0];
+  const hints = [
+    `${top.name}威胁最大，建议先刀`,
+    `我觉得${top.name}得死`,
+    `${top.name}留着是祸害`,
+    `今晚刀${top.name}吧`
+  ];
+  return rand(hints);
+}
+
+let selectedWolfTarget = null;
+function selectWolfTarget(id) {
+  selectedWolfTarget = id;
+  document.querySelectorAll('#wolfTargets .target-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById(`wt-${id}`).classList.add('selected');
+  document.getElementById('wolfConfirm').disabled = false;
+}
+function confirmWolfTarget() {
+  G.wolfTarget = selectedWolfTarget;
+  addLog(`你选择击杀: ${getPlayer(selectedWolfTarget).name}`, 'night');
+  addMsg(`你选择了击杀 ${getPlayer(selectedWolfTarget).name}`, 'msg-night');
+  selectedWolfTarget = null;
+  setActionBar('', false);
+  G._wolfResolve();
+}
+
+async function seerPhase() {
+  addMsg('预言家请睁眼，选择今晚查验的目标...', 'msg-night');
+  addLog('预言家行动', 'night');
+  await sleep(600);
+  const human = getHuman();
+  const seer = G.players.find(p => p.role === ROLES.SEER && p.alive);
+
+  if (!seer) { await sleep(300); addMsg('预言家请闭眼', 'msg-night'); return; }
+
+  if (seer.isHuman) {
+    await humanSeerAction();
+  } else {
+    const target = aiSeerChooseTarget(seer);
+    G.seerTarget = target;
+    const result = getPlayer(target).role === ROLES.WOLF ? 'wolf' : 'good';
+    G.seerChecks.push({day: G.day, target, result});
+    seer.memory.lastCheck = {target, result, day: G.day};
+    addLog(`预言家查验: ${getPlayer(target).name} -> ${result==='wolf'?'狼人':'好人'}`, 'night');
+  }
+  await sleep(400);
+  addMsg('预言家请闭眼', 'msg-night');
+  await sleep(300);
+}
+
+function aiSeerChooseTarget(seer) {
+  const targets = alivePlayers().filter(p => p.id !== seer.id);
+  const unchecked = targets.filter(t => !G.seerChecks.some(c => c.target === t.id));
+  const pool = unchecked.length > 0 ? unchecked : targets;
+  const scored = pool.map(t => ({
+    id: t.id,
+    score: seer.suspicion[t.id] + (t.personality && t.personality.aggression > 0.7 ? 10 : 0) + Math.random() * 10
+  }));
+  scored.sort((a,b) => b.score - a.score);
+  return scored[0].id;
+}
+
+async function humanSeerAction() {
+  const targets = alivePlayers().filter(p => !p.isHuman);
+  return new Promise(resolve => {
+    setActionBar(`
+      <div style="font-size:13px;margin-bottom:6px">选择今晚要查验的目标:</div>
+      <div class="target-grid" id="seerTargets">
+        ${targets.map(t => `<div class="target-btn" onclick="selectSeerTarget(${t.id})" id="st-${t.id}">${t.name}</div>`).join('')}
+      </div>
+      <button class="btn btn-primary" id="seerConfirm" onclick="confirmSeerTarget()" disabled>确认</button>
+    `);
+    G._seerResolve = resolve;
+  });
+}
+
+let selectedSeerTarget = null;
+function selectSeerTarget(id) {
+  selectedSeerTarget = id;
+  document.querySelectorAll('#seerTargets .target-btn').forEach(b => b.classList.remove('selected'));
+  document.getElementById(`st-${id}`).classList.add('selected');
+  document.getElementById('seerConfirm').disabled = false;
+}
+function confirmSeerTarget() {
+  const target = selectedSeerTarget;
+  const result = getPlayer(target).role === ROLES.WOLF ? 'wolf' : 'good';
+  G.seerTarget = target;
+  G.seerChecks.push({day: G.day, target, result});
+  getHuman().memory.lastCheck = {target, result, day: G.day};
+  addLog(`你查验: ${getPlayer(target).name} -> ${result==='wolf'?'狼人':'好人'}`, 'night');
+  showModal(`
+    <h2>查验结果</h2>
+    <div class="role-card ${result==='wolf'?'wolf':'villager'}" style="font-size:18px">
+      ${getPlayer(target).name} 是 ${result==='wolf'?'狼人':'好人'}
+    </div>
+    <button class="modal-btn" onclick="hideModal(); finishSeerAction()">确认</button>
+  `);
+}
+function finishSeerAction() {
+  selectedSeerTarget = null;
+  setActionBar('', false);
+  G._seerResolve();
+}
+
+async function witchPhase() {
+  addMsg('女巫请睁眼...', 'msg-night');
+  addLog('女巫行动', 'night');
+  await sleep(600);
+  const human = getHuman();
+  const witch = G.players.find(p => p.role === ROLES.WITCH && p.alive);
+
+  if (!witch) { await sleep(300); addMsg('女巫请闭眼', 'msg-night'); return; }
+
+  if (witch.isHuman) {
+    await humanWitchAction();
+  } else {
+    await aiWitchAction(witch);
+  }
+  await sleep(400);
+  addMsg('女巫请闭眼', 'msg-night');
+  await sleep(300);
+}
+
+async function aiWitchAction(witch) {
+  const killed = G.wolfTarget;
+  if (killed !== null && !G.witchUsed.save) {
+    if (G.day === 1 || killed === witch.id || Math.random() < 0.6) {
+      G.savedThisNight = true;
+      G.witchUsed.save = true;
+      G.witchSaveTarget = killed;
+      addLog(`女巫使用解药救了 ${getPlayer(killed).name}`, 'night');
+    } else {
+      addLog('女巫未使用解药', 'night');
+    }
+  }
+  if (!G.witchUsed.poison && !G.savedThisNight && Math.random() < 0.3 && G.day > 1) {
+    const suspects = alivePlayers().filter(p => p.id !== witch.id);
+    const scored = suspects.map(t => ({
+      id: t.id,
+      score: witch.suspicion[t.id] + Math.random() * 20
+    }));
+    scored.sort((a,b) => b.score - a.score);
+    if (scored[0] && scored[0].score > 40) {
+      G.poisonedThisNight = scored[0].id;
+      G.witchUsed.poison = true;
+      G.witchPoisonTarget = scored[0].id;
+      addLog(`女巫使用毒药毒了 ${getPlayer(scored[0].id).name}`, 'night');
+    }
+  }
+}
+
+async function humanWitchAction() {
+  const killed = G.wolfTarget;
+  const hasSave = !G.witchUsed.save;
+  const hasPoison = !G.witchUsed.poison;
+  const anyChoiceNeeded = hasSave || (hasPoison && G.day > 1);
+  let saveOption = '';
+  if (killed !== null && hasSave) {
+    saveOption = `<div style="margin-bottom:8px"><span>今晚被刀的是 <b>${getPlayer(killed).name}</b></span></div>
+      <div class="target-grid">
+        <div class="target-btn" onclick="witchChoice('save')" id="wc-save">使用解药救人</div>
+        <div class="target-btn" onclick="witchChoice('skip_save')" id="wc-skip_save">不救</div>
+      </div>`;
+  } else if (!hasSave) {
+    saveOption = '<div style="font-size:12px;color:var(--text-dim)">解药已使用</div>';
+  } else {
+    saveOption = '<div style="font-size:12px;color:var(--text-dim)">今晚无人被刀</div>';
+  }
+  let poisonOption = '';
+  if (hasPoison && G.day > 1) {
+    const targets = alivePlayers().filter(p => !p.isHuman);
+    poisonOption = `<div style="margin-top:10px;font-size:13px;margin-bottom:6px">使用毒药？（留作后续也可）</div>
+      <div class="target-grid" id="poisonTargets">
+        <div class="target-btn" onclick="witchChoice('skip_poison')" id="wc-skip_poison">不使用</div>
+        ${targets.map(t => `<div class="target-btn" onclick="witchChoice('poison_${t.id}')" id="wc-poison_${t.id}">毒 ${t.name}</div>`).join('')}
+      </div>`;
+  } else if (!hasPoison) {
+    poisonOption = '<div style="font-size:12px;color:var(--text-dim);margin-top:8px">毒药已使用</div>';
+  } else {
+    poisonOption = '<div style="font-size:12px;color:var(--text-dim);margin-top:8px">第一晚不使用毒药</div>';
+  }
+  return new Promise(resolve => {
+    setActionBar(`${saveOption}${poisonOption}<div style="margin-top:10px"><button class="btn btn-primary" id="witchConfirm" onclick="confirmWitch()" ${anyChoiceNeeded ? 'disabled' : ''}>确认</button></div>`);
+    G._witchResolve = resolve;
+    G._witchChoice = {save:null, poison:null};
+  });
+}
+
+function witchChoice(choice) {
+  if (choice === 'save') {
+    G._witchChoice.save = 'save';
+    document.getElementById('wc-save').classList.add('selected');
+    document.getElementById('wc-skip_save').classList.remove('selected');
+    G._witchChoice.poison = 'skip';
+    document.querySelectorAll('#poisonTargets .target-btn').forEach(b => b.classList.remove('selected'));
+    const skipP = document.getElementById('wc-skip_poison');
+    if (skipP) skipP.classList.add('selected');
+  } else if (choice === 'skip_save') {
+    G._witchChoice.save = 'skip';
+    document.getElementById('wc-skip_save').classList.add('selected');
+    document.getElementById('wc-save').classList.remove('selected');
+  } else if (choice === 'skip_poison') {
+    G._witchChoice.poison = 'skip';
+    document.querySelectorAll('#poisonTargets .target-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById('wc-skip_poison').classList.add('selected');
+  } else if (choice.startsWith('poison_')) {
+    if (G._witchChoice.save === 'save') {
+      addMsg('女巫同晚不可同时使用解药和毒药！', 'system');
+      return;
+    }
+    const id = parseInt(choice.split('_')[1]);
+    G._witchChoice.poison = id;
+    document.querySelectorAll('#poisonTargets .target-btn').forEach(b => b.classList.remove('selected'));
+    document.getElementById(`wc-${choice}`).classList.add('selected');
+  }
+  document.getElementById('witchConfirm').disabled = false;
+}
+function confirmWitch() {
+  if (G._witchChoice.save === 'save') {
+    G.savedThisNight = true;
+    G.witchUsed.save = true;
+    G.witchSaveTarget = G.wolfTarget;
+    addLog(`你使用解药救了 ${getPlayer(G.wolfTarget).name}`, 'night');
+  }
+  if (G._witchChoice.poison && G._witchChoice.poison !== 'skip') {
+    G.poisonedThisNight = G._witchChoice.poison;
+    G.witchUsed.poison = true;
+    G.witchPoisonTarget = G._witchChoice.poison;
+    addLog(`你使用毒药毒了 ${getPlayer(G._witchChoice.poison).name}`, 'night');
+  }
+  setActionBar('', false);
+  G._witchResolve();
+}
+
+// ==================== 夜晚结算 ====================
+async function resolveNight() {
+  await sleep(500);
+  const deaths = [];
+  if (G.wolfTarget !== null && !G.savedThisNight) {
+    const p = getPlayer(G.wolfTarget);
+    p.alive = false;
+    deaths.push({id: p.id, cause: 'wolf'});
+    G.deadThisNight = p.id;
+    addLog(`${p.name} 被狼人杀害`, 'death');
+    SoundEngine.play('wolfKill');
+  }
+  if (G.poisonedThisNight !== null) {
+    const p = getPlayer(G.poisonedThisNight);
+    if (p.alive) {
+      p.alive = false;
+      deaths.push({id: p.id, cause: 'poison'});
+      addLog(`${p.name} 被女巫毒杀`, 'death');
+    }
+  }
+  renderPlayers();
+  await beginDay(deaths);
+}
+
+// ==================== 白天阶段 ====================
+async function beginDay(deaths) {
+  G.phase = 'day';
+  setNightMode(false);
+  SoundEngine.startAmbient('day');
+  SoundEngine.play('rooster');
+  await sleep(500);
+  addMsg(`--- 第${G.day}天白天 ---`, 'system');
+  updatePhaseLabel(`第${G.day}天 · 白天`, '天亮了');
+  addLog(`白天开始`, 'day');
+
+  await sleep(600);
+  if (deaths.length === 0) {
+    addMsg('昨晚是平安夜，没有人死亡', 'event');
+    addLog('昨晚平安夜', 'day');
+  } else {
+    for (const d of deaths) {
+      const p = getPlayer(d.id);
+      addMsg(`${p.name} 昨晚死亡`, 'death');
+      addMsg(`${p.name} 的身份是 ${ROLE_NAMES[p.role]}`, 'event');
+      await sleep(400);
+      if (p.role === ROLES.HUNTER && d.cause !== 'poison') {
+        await hunterShoot(p, 'night');
+      }
+    }
+  }
+  renderPlayers();
+
+  if (checkGameOver()) return;
+  await sleep(800);
+  await speechPhase();
+}
+
+async function hunterShoot(hunter, context) {
+  addMsg(`${hunter.name} 是猎人，可以开枪带走一人！`, 'event');
+  addLog(`猎人 ${hunter.name} 开枪`, 'day');
+  await sleep(500);
+  if (hunter.isHuman) {
+    await humanHunterShoot(hunter);
+  } else {
+    const targets = alivePlayers().filter(p => p.id !== hunter.id);
+    let target;
+    if (hunter.role === ROLES.HUNTER) {
+      const scored = targets.map(t => ({id: t.id, score: hunter.suspicion[t.id] + Math.random() * 15}));
+      scored.sort((a,b) => b.score - a.score);
+      target = scored[0].id;
+    } else {
+      target = rand(targets).id;
+    }
+    const t = getPlayer(target);
+    t.alive = false;
+    addMsg(`${hunter.name} 开枪带走了 ${t.name}`, 'death');
+    addMsg(`${t.name} 的身份是 ${ROLE_NAMES[t.role]}`, 'event');
+    addLog(`猎人带走: ${t.name}`, 'death');
+    renderPlayers();
+    await sleep(600);
+  }
+}
+
+async function humanHunterShoot(hunter) {
+  const targets = alivePlayers().filter(p => !p.isHuman);
+  return new Promise(resolve => {
+    setActionBar(`
+      <div style="font-size:13px;margin-bottom:6px">你是猎人，选择开枪目标:</div>
+      <div class="target-grid" id="hunterTargets">
+        ${targets.map(t => `<div class="target-btn" onclick="selectHunterTarget(${t.id})" id="ht-${t.id}">带走 ${t.name}</div>`).join('')}
+        <div class="target-btn" onclick="selectHunterTarget(-1)" id="ht-(-1)">不开枪</div>
+      </div>
+      <button class="btn btn-primary" id="hunterConfirm" onclick="confirmHunterTarget()" disabled>确认</button>
+    `);
+    G._hunterResolve = resolve;
+  });
+}
+
+let selectedHunterTarget = null;
+function selectHunterTarget(id) {
+  selectedHunterTarget = id;
+  document.querySelectorAll('#hunterTargets .target-btn').forEach(b => b.classList.remove('selected'));
+  if (id === -1) {
+    document.getElementById('ht-(-1)').classList.add('selected');
+  } else {
+    document.getElementById(`ht-${id}`).classList.add('selected');
+  }
+  document.getElementById('hunterConfirm').disabled = false;
+}
+function confirmHunterTarget() {
+  if (selectedHunterTarget !== -1 && selectedHunterTarget !== null) {
+    const t = getPlayer(selectedHunterTarget);
+    t.alive = false;
+    addMsg(`你开枪带走了 ${t.name}`, 'death');
+    addMsg(`${t.name} 的身份是 ${ROLE_NAMES[t.role]}`, 'event');
+    addLog(`你开枪带走: ${t.name}`, 'death');
+    renderPlayers();
+  } else {
+    addMsg('你选择不开枪', 'event');
+    addLog('猎人选择不开枪', 'day');
+  }
+  selectedHunterTarget = null;
+  setActionBar('', false);
+  G._hunterResolve();
+}
+
+// ==================== 发言阶段 ====================
+async function speechPhase() {
+  G.phase = 'speak';
+  updatePhaseLabel(`第${G.day}天 · 发言`, '请依次发言');
+  const alive = alivePlayers();
+  const startIdx = Math.floor(Math.random() * alive.length);
+  G.speakingOrder = [];
+  for (let i = 0; i < alive.length; i++) {
+    G.speakingOrder.push(alive[(startIdx + i) % alive.length].id);
+  }
+  G.currentSpeakerIndex = 0;
+  addMsg('发言阶段开始，从 ' + getPlayer(G.speakingOrder[0]).name + ' 开始', 'event');
+  await sleep(600);
+  await nextSpeech();
+}
+
+async function nextSpeech() {
+  if (G.currentSpeakerIndex >= G.speakingOrder.length) {
+    await votePhase();
+    return;
+  }
+  const speakerId = G.speakingOrder[G.currentSpeakerIndex];
+  const speaker = getPlayer(speakerId);
+  if (!speaker || !speaker.alive) {
+    G.currentSpeakerIndex++;
+    await nextSpeech();
+    return;
+  }
+  renderPlayers();
+  if (speaker.isHuman) {
+    updatePhaseLabel(`第${G.day}天 · 发言`, '轮到你发言了');
+    await humanSpeech();
+    G.currentSpeakerIndex++;
+    await nextSpeech();
+  } else {
+    try {
+      updatePhaseLabel(`第${G.day}天 · 发言`, `${speaker.name} 正在思考...`);
+      const useAPI = shouldUseAI();
+      let thinkText;
+      if (useAPI) {
+        thinkText = await generateDeepSeekThink(speaker);
+      } else {
+        thinkText = deepseekThink(speaker);
+      }
+      if (thinkText) {
+        addMsg(thinkText, 'think', `${speaker.name} 的思考${useAPI ? ' 🤖' : ''}`);
+        await sleep(1000 + Math.random() * 800);
+      }
+      updatePhaseLabel(`第${G.day}天 · 发言`, `${speaker.name} 正在发言...`);
+      await sleep(400 + Math.random() * 400);
+      let speech;
+      if (useAPI) {
+        speech = await generateAISpeechApi(speaker);
+        if (!speech) {
+          addLog(`API 发言失败，降级为本地生成`, 'system');
+          speech = generateAISpeech(speaker);
+        }
+      } else {
+        speech = generateAISpeech(speaker);
+      }
+      addMsg(speech, 'player', `${speaker.name} (${speaker.personality.name})${useAPI ? ' 🤖' : ''}`);
+      if (!speaker.memory.mySpeeches) speaker.memory.mySpeeches = [];
+      speaker.memory.mySpeeches.push({day: G.day, text: speech});
+      updateSuspicionFromSpeech(speaker, speech);
+      await sleep(400);
+    } catch (e) {
+      addLog(`AI发言异常: ${e.message}`, 'system');
+      addMsg(`${speaker.name} 发言时出现异常，继续游戏...`, 'system');
+      await sleep(400);
+    }
+    G.currentSpeakerIndex++;
+    await nextSpeech();
+  }
+}
+
+// 生成一键发言选项（不暴露身份）
+function generateQuickSpeechOptions() {
+  const human = getHuman();
+  const alive = alivePlayers().filter(p => p.id !== human.id);
+  const ctx = buildSpeechContext(human);
+  const options = [];
+  const target = ctx.highSups[0] ? getPlayer(ctx.highSups[0].id) : null;
+  const trusted = ctx.lowSups[0] ? getPlayer(ctx.lowSups[0].id) : null;
+  
+  // 选项1: 表水/观察（通用，不暴露身份）
+  const seed1 = (human.id + G.day) % 3;
+  const shuiLines = [
+    `听了大家的发言，我觉得${target ? target.name + '的表述有些问题' : '场上信息还不够明确'}。`,
+    `我目前倾向于相信${trusted ? trusted.name : '暂时没发现明显的狼人'}，${target ? '但' + target.name + '需要多关注' : '需要更多信息'}。`,
+    `我认真听了每个人的发言，${target ? target.name + '的逻辑似乎有漏洞' : '暂时还没有特别怀疑的对象'}。`
+  ];
+  options.push({ label: '表水', text: shuiLines[seed1] });
+  
+  // 选项2: 分析局势（通用）
+  const seed2 = (human.id + G.day * 2) % 3;
+  const fenxiLines = [
+    G.deadThisNight 
+      ? `昨晚${getPlayer(G.deadThisNight).name}死亡，从刀型来看${target ? target.name + '有一定嫌疑' : '需要进一步分析'}。`
+      : `昨晚平安夜，说明女巫可能用了药，${target ? target.name + '的行为值得留意' : '狼人可能在蓄意装好人'}。`,
+    `从发言顺序和逻辑来看，${target ? target.name + '的视角有些奇怪' : '暂时没发现太大问题'}，建议大家重点关注。`,
+    ctx.claimedSeer 
+      ? `${ctx.claimedSeer}跳了预言家，${target ? '但我更关注' + target.name + '的反应' : '需要观察其他人的站边态度'}。`
+      : `目前场上还没有人明确跳预言家，${target ? target.name + '的发言比较可疑' : '大家都在试探阶段'}。`
+  ];
+  options.push({ label: '分析', text: fenxiLines[seed2] });
+  
+  // 选项3: 怀疑/指认（通用）
+  const seed3 = (human.id + G.day * 3) % 3;
+  const huaiyiLines = [
+    target ? `我直接说，${target.name}的发言让我觉得不太像好人，建议大家关注一下。` : `场上发言都差不多，我需要再听听，但如果非要选，我觉得${alive[0].name}需要解释一下。`,
+    target ? `${target.name}的逻辑链有问题，${seed3 === 0 ? '建议先出' + target.name : '等更多人发言后再判断'}。` : `暂时还没有明确的怀疑对象，大家多给点信息。`,
+    target ? `我重点怀疑${target.name}，${seed3 === 0 ? '他' : '她'}的发言前后不一致。` : `我需要再观察一轮，大家的发言都还不够有说服力。`
+  ];
+  options.push({ label: '怀疑', text: huaiyiLines[seed3] });
+  
+  return options;
+}
+
+async function humanSpeech() {
+  const options = generateQuickSpeechOptions();
+  const quickBtns = options.map((opt, i) => 
+    `<button class="quick-speech-btn" onclick="quickSpeech(${i})">${opt.label}：${opt.text}</button>`
+  ).join('');
+  return new Promise(resolve => {
+    setActionBar(`
+      <div class="quick-speech-bar">${quickBtns}</div>
+      <input type="text" class="chat-input" id="speechInput" placeholder="输入你的发言..." onkeydown="if(event.key==='Enter')confirmHumanSpeech()">
+      <button class="btn btn-primary" onclick="confirmHumanSpeech()">发送</button>
+    `);
+    document.getElementById('speechInput').focus();
+    G._speechResolve = resolve;
+    G._quickOptions = options;
+  });
+}
+
+function quickSpeech(index) {
+  const options = G._quickOptions || generateQuickSpeechOptions();
+  const text = options[index].text;
+  document.getElementById('speechInput').value = text;
+  confirmHumanSpeech();
+}
+function confirmHumanSpeech() {
+  const text = document.getElementById('speechInput').value.trim();
+  if (!text) return;
+  addMsg(text, 'you', '你');
+  const human = getHuman();
+  human.memory.mySpeeches.push({day: G.day, text});
+  G.speeches.push({speakerId: human.id, day: G.day, text});
+  setActionBar('', false);
+  G._speechResolve();
+}
+
+// ==================== DeepSeek 风格深度思考 ====================
+function deepseekThink(speaker) {
+  const alive = alivePlayers().filter(p => p.id !== speaker.id);
+  const ctx = buildSpeechContext(speaker);
+  const thinkLines = [];
+  const safe = (id) => getPlayer(id) || { name: '未知玩家', memory: { claims: [] }, personality: { name: '', aggression: 0 } };
+  
+  // 步骤1: 信息整理
+  thinkLines.push('【信息整理】');
+  if (G.day === 1) {
+    thinkLines.push(`第1天白天，暂无死亡信息，需要基于发言判断。`);
+  } else {
+    if (G.deadThisNight) thinkLines.push(`昨晚${safe(G.deadThisNight).name}死亡，死因需分析。`);
+    else thinkLines.push(`昨晚平安夜，无人死亡，信息有限。`);
+  }
+  
+  // 步骤2: 玩家分析
+  thinkLines.push('【玩家分析】');
+  const highSup = ctx.highSups[0];
+  const lowSup = ctx.lowSups[0];
+  if (highSup) {
+    const p = safe(highSup.id);
+    const reasons = [];
+    if (p.memory.claims && p.memory.claims.some(c => c.type === 'seer_claim')) reasons.push('曾自称预言家');
+    if (p.personality && p.personality.name === '侦探派') reasons.push('发言过于强势');
+    if (p.personality && p.personality.aggression > 0.7) reasons.push('攻击性太强');
+    thinkLines.push(`${p.name}嫌疑最高(${highSup.susp}分)${reasons.length ? '，因为' + reasons.join('、') : ''}。`);
+  }
+  if (lowSup) {
+    thinkLines.push(`${safe(lowSup.id).name}嫌疑最低(${lowSup.susp}分)，暂时偏好人。`);
+  }
+  
+  // 步骤3: 局势判断（不暴露身份，所有角色统一视角）
+  thinkLines.push('【局势判断】');
+  if (highSup) {
+    thinkLines.push(`${safe(highSup.id).name}的发言存在疑点，需要重点关注。`);
+  }
+  if (lowSup) {
+    thinkLines.push(`${safe(lowSup.id).name}暂时看起来比较可信。`);
+  }
+  if (ctx.claimedSeer) {
+    thinkLines.push(`${ctx.claimedSeer}自称预言家，需要判断真假。`);
+  }
+  if (G.day === 1 && !G.deadThisNight) {
+    thinkLines.push('第一天信息不足，需要通过发言细节寻找突破口。');
+  }
+  
+  // 步骤4: 发言方向
+  thinkLines.push('【发言方向】');
+  const dir = rand(['强势指控', '逻辑推理', '情绪煽动', '谨慎表态']);
+  thinkLines.push(`决定采用"${dir}"风格发言，${highSup ? '重点分析' + safe(highSup.id).name + '的发言' : '先表达自己的观察和看法'}。`);
+  
+  return thinkLines.join('\n');
+}
+
+// ==================== DeepSeek API 接口 ====================
+let AI_CFG = {
+  useRealAI: true,
+  apiKey: localStorage.getItem('werewolf_api_key') || '',
+  proxyUrl: localStorage.getItem('werewolf_proxy_url') || 'https://tokendance.space/gateway/v1/chat/completions',
+  model: localStorage.getItem('werewolf_model') || 'deepseek-v4-flash-0731',
+  limitCalls: localStorage.getItem('werewolf_limit_calls') !== '0',
+  apiCallCount: 0,
+  connected: false
+};
+
+function saveProxyUrl() {
+  AI_CFG.proxyUrl = document.getElementById('proxyUrlInput').value.trim();
+  localStorage.setItem('werewolf_proxy_url', AI_CFG.proxyUrl);
+}
+
+function saveModelName() {
+  AI_CFG.model = document.getElementById('modelInput').value.trim();
+  localStorage.setItem('werewolf_model', AI_CFG.model);
+}
+
+function saveApiKey() {
+  AI_CFG.apiKey = document.getElementById('apiKeyInput').value.trim();
+  localStorage.setItem('werewolf_api_key', AI_CFG.apiKey);
+  if (AI_CFG.apiKey) {
+    checkApiConnection();
+  }
+}
+
+function saveApiLimit() {
+  AI_CFG.limitCalls = document.getElementById('limitApiCalls').checked;
+  localStorage.setItem('werewolf_limit_calls', AI_CFG.limitCalls ? '1' : '0');
+}
+
+function toggleSettings() {
+  document.getElementById('settingsOverlay').classList.toggle('hidden');
+  document.getElementById('apiKeyInput').value = AI_CFG.apiKey;
+  document.getElementById('proxyUrlInput').value = AI_CFG.proxyUrl;
+  document.getElementById('modelInput').value = AI_CFG.model;
+  document.getElementById('limitApiCalls').checked = AI_CFG.limitCalls;
+}
+
+function hideSettings(e) {
+  if (e.target.id === 'settingsOverlay') {
+    document.getElementById('settingsOverlay').classList.add('hidden');
+  }
+}
+
+async function checkApiConnection() {
+  const dot = document.querySelector('.status-dot');
+  const text = document.getElementById('apiStatusText');
+  if (!AI_CFG.apiKey) {
+    dot.className = 'status-dot offline';
+    text.textContent = '请输入 API Key';
+    AI_CFG.connected = false;
+    return;
+  }
+  dot.className = 'status-dot checking';
+  text.textContent = '连接中...';
+  try {
+    const testResp = await fetch(AI_CFG.proxyUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + AI_CFG.apiKey
+      },
+      body: JSON.stringify({
+        model: AI_CFG.model,
+        messages: [{role: 'user', content: 'hi'}],
+        max_tokens: 3
+      })
+    });
+    if (testResp.ok) {
+      dot.className = 'status-dot online';
+      text.textContent = 'API 已连接';
+      AI_CFG.connected = true;
+    } else {
+      const err = await testResp.json().catch(() => ({}));
+      throw new Error(err.error?.message || 'HTTP ' + testResp.status);
+    }
+  } catch(e) {
+    dot.className = 'status-dot offline';
+    text.textContent = '连接失败: ' + e.message;
+    AI_CFG.connected = false;
+  }
+}
+
+function shouldUseAI() {
+  if (!AI_CFG.useRealAI) return false;
+  if (AI_CFG.limitCalls && G.day <= 1) return false;
+  return true;
+}
+
+async function deepseekAPIChat(messages) {
+  if (!AI_CFG.apiKey) return null;
+  try {
+    AI_CFG.apiCallCount++;
+    const response = await fetch(AI_CFG.proxyUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + AI_CFG.apiKey
+      },
+      body: JSON.stringify({
+        model: AI_CFG.model,
+        messages: messages,
+        temperature: 0.8,
+        max_tokens: 300
+      })
+    });
+    if (!response.ok) {
+      console.error('API response not ok:', response.status, response.statusText);
+      return null;
+    }
+    const data = await response.json();
+    return data.choices?.[0]?.message?.content || null;
+  } catch(e) {
+    console.error('DeepSeek API error:', e);
+    return null;
+  }
+}
+
+// 构建发送给 API 的 system prompt（角色背景、规则、信息隔离）
+function buildSystemPrompt(speaker) {
+  const roleName = ROLE_NAMES[speaker.role];
+  const roleDesc = {
+    wolf: '你是狼人阵营，夜晚与队友商量刀人，白天伪装成好人发言，目标是淘汰所有好人。',
+    seer: '你是预言家，每晚可以查验一人身份，白天可以选择跳出来公布查验结果。',
+    witch: '你是女巫，有一瓶解药和一瓶毒药，解药可以救被刀的人，毒药可以毒杀一人。',
+    hunter: '你是猎人，被投票出局或被狼人刀杀时可以开枪带走一人。',
+    villager: '你是平民，没有特殊能力，通过白天发言和投票找出狼人。'
+  };
+  let prompt = `你正在玩一局狼人杀游戏，你的身份是【${roleName}】。${roleDesc[speaker.role] || ''}\n`;
+  prompt += `你的性格特点：${speaker.personality.name}（攻击性${Math.round(speaker.personality.aggression*100)}%，逻辑性${Math.round(speaker.personality.logic*100)}%）。\n`;
+  prompt += `你的发言风格：${speaker.personality.intros.join('/')}。\n`;
+  prompt += `游戏规则：9人局（3狼+1预言家+1女巫+1猎人+3平民），狼人阵营全灭则好人胜，好人全灭或数量<=狼人则狼人胜。\n`;
+  prompt += `要求：用中文发言，口语化，符合你的性格，不要暴露你的真实身份（除非你是预言家要跳身份）。发言控制在50-80字。`;
+  return prompt;
+}
+
+// 构建发送给 API 的 user prompt（当前局势、已知信息）
+function buildApiUserPrompt(speaker) {
+  const ctx = buildSpeechContext(speaker);
+  const alive = alivePlayers().filter(p => p.id !== speaker.id);
+  let prompt = `现在是第${G.day}天白天，发言阶段。\n`;
+  prompt += `存活玩家：${alive.map(p => p.name).join('、')}。\n`;
+  if (G.deadThisNight !== null) {
+    const dead = getPlayer(G.deadThisNight);
+    prompt += `昨晚 ${dead ? dead.name : '某人'} 死亡。\n`;
+  } else if (G.day > 1) {
+    prompt += `昨晚平安夜，没有人死亡。\n`;
+  }
+  // 历史发言
+  if (G.speeches.length > 0) {
+    prompt += `\n之前的发言记录：\n`;
+    const recent = G.speeches.slice(-10);
+    for (const s of recent) {
+      const p = getPlayer(s.speakerId);
+      prompt += `${p ? p.name : '玩家'}：${s.text}\n`;
+    }
+  }
+  // 角色特有信息
+  if (speaker.role === ROLES.WOLF) {
+    const teammates = G.players.filter(p => p.role === ROLES.WOLF && p.id !== speaker.id && p.alive);
+    prompt += `\n你的狼队友：${teammates.map(p => p.name).join('、')}。\n`;
+    if (G._aiWolfTarget) {
+      const t = getPlayer(G._aiWolfTarget);
+      prompt += `昨晚狼队刀了${t ? t.name : '某人'}。\n`;
+    }
+    prompt += `你需要伪装成好人，转移注意力，可以怀疑好人或假跳预言家。`;
+  } else if (speaker.role === ROLES.SEER && speaker.memory.lastCheck) {
+    const check = speaker.memory.lastCheck;
+    const t = getPlayer(check.target);
+    prompt += `\n你是预言家，昨晚查验了${t ? t.name : '某人'}，结果是${check.result === 'wolf' ? '狼人' : '好人'}。你可以选择跳身份公布结果。`;
+  } else if (speaker.role === ROLES.WITCH) {
+    if (G.savedThisNight) prompt += `\n昨晚女巫使用了解药救人。`;
+    prompt += `\n你是女巫，${AI_CFG.apiCallCount < 5 ? '解药状态：' + (G.witchUsed.save ? '已用' : '未用') + '，毒药状态：' + (G.witchUsed.poison ? '已用' : '未用') : ''}。你需要隐藏身份，谨慎发言。`;
+  } else if (speaker.role === ROLES.HUNTER) {
+    prompt += `\n你是猎人，如果被投出或被刀可以开枪。你需要隐藏身份，观察谁像狼。`;
+  } else {
+    prompt += `\n你是平民，没有特殊信息，通过发言逻辑分析谁是狼。`;
+  }
+  // 怀疑度信息
+  if (ctx.highSups.length > 0) {
+    prompt += `\n你最怀疑：${ctx.highSups.map(s => { const p = getPlayer(s.id); return p ? p.name : ''; }).join('、')}。`;
+  }
+  if (ctx.lowSups.length > 0) {
+    prompt += `\n你觉得比较像好人：${ctx.lowSups.map(s => { const p = getPlayer(s.id); return p ? p.name : ''; }).join('、')}。`;
+  }
+  if (ctx.claimedSeer) {
+    prompt += `\n${ctx.claimedSeer}已经跳了预言家。`;
+  }
+  prompt += `\n请直接发表你的发言（50-80字），不要加引号或角色名前缀，直接说内容：`;
+  return prompt;
+}
+
+// 构建思考过程的 API prompt
+function buildThinkApiPrompt(speaker) {
+  const ctx = buildSpeechContext(speaker);
+  let prompt = `你在玩狼人杀，身份未知，第${G.day}天白天。\n`;
+  prompt += `你的性格是${speaker.personality.name}（攻击性${Math.round(speaker.personality.aggression*100)}%，逻辑${Math.round(speaker.personality.logic*100)}%）。\n`;
+  // 不传入任何角色专属信息，避免AI在思考中泄露身份
+  if (G.deadThisNight !== null) {
+    const dead = getPlayer(G.deadThisNight);
+    prompt += `昨晚${dead ? dead.name : '某人'}死亡。\n`;
+  }
+  if (ctx.highSups.length) prompt += `你最怀疑${ctx.highSups.map(s => { const p = getPlayer(s.id); return p ? p.name : ''; }).join('、')}。\n`;
+  if (ctx.lowSups.length) prompt += `你觉得${ctx.lowSups.map(s => { const p = getPlayer(s.id); return p ? p.name : ''; }).join('、')}是好人。\n`;
+  if (G.speeches.length > 0) {
+    prompt += `之前的发言：\n`;
+    for (const s of G.speeches.slice(-5)) {
+      const p = getPlayer(s.speakerId);
+      prompt += `${p ? p.name : '玩家'}：${s.text}\n`;
+    }
+  }
+  prompt += `请用中文写出你的内心思考过程（80字以内），从普通玩家视角分析：信息整理、玩家分析、局势判断、发言方向。注意：你是以一个普通玩家的身份在思考，不要提及任何角色身份（如狼人、预言家、女巫等）、不要提及任何特殊能力、不要说出"我的身份是"之类的话。直接写思考内容：`;
+  return prompt;
+}
+
+// 通过 API 生成思考
+async function generateDeepSeekThink(speaker) {
+  if (!shouldUseAI()) return deepseekThink(speaker);
+  const prompt = buildThinkApiPrompt(speaker);
+  const result = await deepseekAPIChat([
+    { role: 'user', content: prompt }
+  ]);
+  return result || deepseekThink(speaker);
+}
+
+// 通过 API 生成发言
+async function generateAISpeechApi(speaker) {
+  if (!shouldUseAI()) return null;
+  const systemPrompt = buildSystemPrompt(speaker);
+  const userPrompt = buildApiUserPrompt(speaker);
+  const result = await deepseekAPIChat([
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt }
+  ]);
+  if (result) {
+    // 清理 API 返回中可能的引号和前缀
+    let cleaned = result.trim().replace(/^["'"']|["'"']$/g, '');
+    if (cleaned.startsWith(speaker.name + '：')) cleaned = cleaned.substring(speaker.name.length + 1);
+    return cleaned;
+  }
+  return null;
+}
+
+// ==================== AI 发言生成 ====================
+function generateAISpeech(speaker) {
+  const alive = alivePlayers().filter(p => p.id !== speaker.id);
+  const context = buildSpeechContext(speaker);
+  let speech = '';
+  if (speaker.role === ROLES.WOLF) {
+    speech = generateWolfSpeech(speaker, alive, context);
+  } else if (speaker.role === ROLES.SEER) {
+    speech = generateSeerSpeech(speaker, alive, context);
+  } else if (speaker.role === ROLES.WITCH) {
+    speech = generateWitchSpeech(speaker, alive, context);
+  } else if (speaker.role === ROLES.HUNTER) {
+    speech = generateHunterSpeech(speaker, alive, context);
+  } else {
+    speech = generateVillagerSpeech(speaker, alive, context);
+  }
+  const intro = rand(speaker.personality.intros);
+  const connectors = ['','嗯，','这个嘛，','说实话，','我觉得吧，','各位，'];
+  const connector = Math.random() < 0.4 ? rand(connectors) : '';
+  return `${connector}${intro}，${speech}`;
+}
+
+function buildSpeechContext(speaker) {
+  const ctx = {
+    day: G.day,
+    deadLastNight: G.deadThisNight,
+    deadNames: G.players.filter(p => !p.alive).map(p => p.name),
+    speeches: G.speeches,
+    highSups: [],
+    lowSups: [],
+    claimedSeer: null,
+    checkedResults: []
+  };
+  const others = alivePlayers().filter(p => p.id !== speaker.id);
+  const sorted = others.map(p => ({id:p.id, name:p.name, susp: speaker.suspicion[p.id] || 0})).sort((a,b) => b.susp - a.susp);
+  ctx.highSups = sorted.slice(0, 2);
+  ctx.lowSups = sorted.slice(-2);
+  for (const p of G.players) {
+    if (p.memory.claims && p.memory.claims.some(c => c.type === 'seer_claim')) {
+      ctx.claimedSeer = p.name;
+    }
+  }
+  if (speaker.role === ROLES.SEER && speaker.memory.lastCheck) {
+    ctx.myCheck = speaker.memory.lastCheck;
+  }
+  return ctx;
+}
+
+function generateWolfSpeech(wolf, alive, ctx) {
+  const target = ctx.highSups[0];
+  const teammate = G.players.find(p => p.role === ROLES.WOLF && p.id !== wolf.id && p.alive);
+  const shouldClaimSeer = G.day === 1 && wolf.personality.aggression > 0.7 && Math.random() < 0.3;
+  if (shouldClaimSeer) {
+    const goodTarget = alive.filter(p => p.role !== ROLES.WOLF)[0];
+    wolf.memory.claims.push({type:'seer_claim', day: G.day, target: goodTarget.id, result:'good'});
+    return `我是预言家，昨晚查了${goodTarget.name}，是好人。希望大家跟我走，别被真狼带偏了。`;
+  }
+  const templates = [
+    `我觉得${target.name}很可疑，昨天发言一直在摇摆，像是在帮狼人打掩护。`,
+    `${target.name}的发言逻辑有问题，前后矛盾，我怀疑是狼。`,
+    `我观察了一下，${target.name}的位置很危险，建议大家重点关注。`,
+    `昨晚的刀法很凶，我觉得${target.name}有重大嫌疑，发言太刻意了。`,
+    `我站边${ctx.lowSups[0]?.name||'好人'}，${target.name}的逻辑站不住脚。`,
+    `${target.name}一直在带节奏，我第一个投${target.name}。`
+  ];
+  if (teammate && Math.random() < 0.3) {
+    templates.push(`${teammate.name}的发言我认同，逻辑很清晰，可以信。`);
+  }
+  let result = rand(templates);
+  if (Math.random() < wolf.personality.mistakeRate) {
+    const mistakes = [
+      `不过我也不太确定，可能我看错了。`,
+      `当然，如果${target.name}能自证清白我也愿意改票。`,
+      `这只是我的直觉，大家自己判断。`
+    ];
+    result += rand(mistakes);
+  }
+  return result;
+}
+
+function generateSeerSpeech(seer, alive, ctx) {
+  if (!seer.memory.lastCheck) {
+    return `今天是第一天，我还没有查验信息，先听听大家发言再决定。`;
+  }
+  const check = seer.memory.lastCheck;
+  const target = getPlayer(check.target);
+  seer.memory.claims.push({type:'seer_claim', day: G.day, target: check.target, result: check.result});
+  if (check.result === 'wolf') {
+    return `我是预言家！昨晚查验了${target.name}，结果是狼人！请大家投${target.name}！`;
+  } else {
+    const susTarget = ctx.highSups[0];
+    return `我是预言家，昨晚查了${target.name}，是好人。${susTarget ? `我怀疑${susTarget.name}，建议大家关注。` : ''}`;
+  }
+}
+
+function generateWitchSpeech(witch, alive, ctx) {
+  const target = ctx.highSups[0];
+  const templates = [
+    `我觉得${target?.name||'有人'}有问题，发言不够坦诚。`,
+    `昨晚的情况很复杂，我建议大家仔细听发言再判断。`,
+    `${target?.name||'有些'}的立场很模糊，我觉得需要解释一下。`,
+    `我暂时不站边，先看看大家的逻辑。`,
+    `如果${target?.name||'有人'}是狼，那刀法就说得通了。`
+  ];
+  let result = rand(templates);
+  if (G.savedThisNight && G.day === 1 && Math.random() < 0.2) {
+    result = `昨晚有人被刀但没死，说明有人救了他。我建议大家关注这个信息。`;
+  }
+  return result;
+}
+
+function generateHunterSpeech(hunter, alive, ctx) {
+  const target = ctx.highSups[0];
+  const templates = [
+    `我觉得${target?.name||'有人'}像狼，发言太刻意了。`,
+    `如果我是狼我会刀${target?.name||'某人'}，可惜我不是。`,
+    `${target?.name||'有人'}的发言让我很不舒服，逻辑不通。`,
+    `大家别慌，我还在，狼人不敢轻易动我。`,
+    `我怀疑${target?.name||'有人'}，建议大家投他。`
+  ];
+  return rand(templates);
+}
+
+function generateVillagerSpeech(villager, alive, ctx) {
+  const target = ctx.highSups[0];
+  const trusted = ctx.lowSups[0];
+  const templates = [
+    `我是平民，我听了大家的发言，觉得${target?.name||'有人'}最可疑。`,
+    `${target?.name||'有人'}的逻辑有漏洞，我倾向投他。`,
+    `我站边${ctx.claimedSeer||'预言家'}，${target?.name||'有人'}的发言不像好人。`,
+    `从投票逻辑来看，${target?.name||'有人'}的行为很像狼。`,
+    `${trusted?.name||'有人'}的发言我比较信，${target?.name||'另一人'}我怀疑。`,
+    `我就是个普通平民，但我认为${target?.name||'有人'}有问题。`
+  ];
+  let result = rand(templates);
+  if (villager.personality.mistakeRate > 0.2 && Math.random() < 0.3) {
+    result += `当然我也可能看走眼了。`;
+  }
+  return result;
+}
+
+function updateSuspicionFromSpeech(speaker, speech) {
+  const mentioned = [];
+  for (const p of alivePlayers()) {
+    if (p.id !== speaker.id && speech.includes(p.name)) {
+      mentioned.push(p);
+      if (speech.includes('可疑') || speech.includes('怀疑') || speech.includes('像狼') || speech.includes('有问题') || speech.includes('投')) {
+        for (const other of alivePlayers()) {
+          if (other.id !== speaker.id && other.id !== p.id) {
+            if (other.role === ROLES.WOLF && p.role === ROLES.WOLF) continue;
+            other.suspicion[p.id] = (other.suspicion[p.id] || 0) + 5;
+          }
+        }
+      }
+      if (speech.includes('好人') || speech.includes('认同') || speech.includes('信') || speech.includes('站边')) {
+        for (const other of alivePlayers()) {
+          if (other.id !== speaker.id && other.id !== p.id) {
+            if (other.role === ROLES.WOLF && p.role === ROLES.WOLF) continue;
+            other.suspicion[p.id] = (other.suspicion[p.id] || 0) - 3;
+          }
+        }
+      }
+    }
+  }
+  if (speech.includes('我是预言家')) {
+    const claimedTarget = mentioned.find(p => speech.includes(p.name));
+    if (claimedTarget) {
+      const isWolfClaim = speech.includes('狼人');
+      for (const other of alivePlayers()) {
+        if (other.id !== speaker.id) {
+          if (other.role === ROLES.WOLF && claimedTarget.role === ROLES.WOLF) continue;
+          if (isWolfClaim) {
+            other.suspicion[claimedTarget.id] = (other.suspicion[claimedTarget.id] || 0) + 20;
+          } else {
+            other.suspicion[claimedTarget.id] = (other.suspicion[claimedTarget.id] || 0) - 15;
+          }
+        }
+      }
+    }
+    const wolfPlayers = aliveWolves();
+    for (const wp of wolfPlayers) {
+      if (wp.id !== speaker.id) {
+        wp.suspicion[speaker.id] = (wp.suspicion[speaker.id] || 0) + 25;
+      }
+    }
+  }
+  G.speeches.push({speakerId: speaker.id, day: G.day, text: speech});
+}
+
+// ==================== 投票阶段 ====================
+async function votePhase() {
+  G.phase = 'vote';
+  G.votes = {};
+  updatePhaseLabel(`第${G.day}天 · 投票`, '请投票放逐你认为是狼人的玩家');
+  addMsg('--- 投票阶段 ---', 'system');
+  addLog('投票阶段', 'day');
+  renderPlayers();
+  await sleep(500);
+  const human = getHuman();
+  if (human.alive) {
+    await humanVote();
+  }
+  for (const p of alivePlayers()) {
+    if (!p.isHuman) {
+      const target = aiVoteDecision(p);
+      G.votes[p.id] = target;
+      if (target !== null) {
+        addLog(`${p.name} 投票给 ${getPlayer(target).name}`, 'day');
+      }
+      updateVoteStats();
+      await sleep(300);
+    }
+  }
+  await sleep(500);
+  await resolveVote();
+}
+
+async function humanVote() {
+  const targets = alivePlayers().filter(p => !p.isHuman);
+  return new Promise(resolve => {
+    setActionBar(`
+      <div style="font-size:13px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center">
+        <span>投票放逐一名玩家</span>
+        <span id="voteCountdown" style="color:var(--accent);font-weight:600;font-size:14px">30秒</span>
+      </div>
+      <div class="vote-timer-bar" id="voteTimerBar">
+        <div class="vote-timer-fill" id="voteTimerFill"></div>
+      </div>
+      <div class="target-grid" id="voteTargets">
+        <div class="target-btn" onclick="selectVoteTarget(-1)" id="vt-(-1)">弃票</div>
+        ${targets.map(t => `<div class="target-btn" onclick="selectVoteTarget(${t.id})" id="vt-${t.id}">投 ${t.name}</div>`).join('')}
+      </div>
+      <div id="voteStats" style="font-size:12px;color:var(--text-dim);margin-top:6px;min-height:18px"></div>
+      <button class="btn btn-primary" id="voteConfirm" onclick="confirmVote()" disabled>确认投票</button>
+    `);
+    G._voteResolve = resolve;
+    startVoteCountdown();
+  });
+}
+
+let voteCountdownTimer = null;
+const VOTE_COUNTDOWN_SECONDS = 30;
+function startVoteCountdown() {
+  let sec = VOTE_COUNTDOWN_SECONDS;
+  const textEl = document.getElementById('voteCountdown');
+  const fillEl = document.getElementById('voteTimerFill');
+  const btn = document.getElementById('voteConfirm');
+  if (!textEl || !fillEl) return;
+  
+  // 解锁确认按钮，立即可以投票
+  if (btn) btn.disabled = false;
+  
+  voteCountdownTimer = setInterval(() => {
+    sec--;
+    const pct = (sec / VOTE_COUNTDOWN_SECONDS) * 100;
+    fillEl.style.width = pct + '%';
+    textEl.textContent = sec + '秒';
+    
+    if (sec <= 10) {
+      fillEl.classList.add('urgent');
+      textEl.style.color = 'var(--danger)';
+    }
+    
+    if (sec <= 0) {
+      clearInterval(voteCountdownTimer);
+      voteCountdownTimer = null;
+      textEl.textContent = '超时';
+      fillEl.style.width = '0%';
+      // 自动弃权（无论之前选了谁都强制弃权）
+      selectedVoteTarget = -1;
+      confirmVote();
+      return;
+    }
+  }, 1000);
+}
+
+let selectedVoteTarget = null;
+function selectVoteTarget(id) {
+  selectedVoteTarget = id;
+  document.querySelectorAll('#voteTargets .target-btn').forEach(b => b.classList.remove('selected'));
+  if (id === -1) {
+    document.getElementById('vt-(-1)').classList.add('selected');
+  } else {
+    document.getElementById(`vt-${id}`).classList.add('selected');
+  }
+  document.getElementById('voteConfirm').disabled = false;
+}
+function confirmVote() {
+  if (voteCountdownTimer) {
+    clearInterval(voteCountdownTimer);
+    voteCountdownTimer = null;
+  }
+  G.votes[getHuman().id] = selectedVoteTarget;
+  if (selectedVoteTarget !== -1 && selectedVoteTarget !== null) {
+    addMsg(`你投票给 ${getPlayer(selectedVoteTarget).name}`, 'event');
+    addLog(`你投票给 ${getPlayer(selectedVoteTarget).name}`, 'day');
+  } else {
+    addMsg('你选择弃票', 'event');
+    addLog('你弃票', 'day');
+  }
+  updateVoteStats();
+  selectedVoteTarget = null;
+  clearInterval(voteCountdownTimer);
+  setActionBar('', false);
+  G._voteResolve();
+}
+
+function updateVoteStats() {
+  const stats = {};
+  for (const id in G.votes) {
+    const target = G.votes[id];
+    if (target !== null && target !== -1) {
+      stats[target] = (stats[target] || 0) + 1;
+    }
+  }
+  const lines = Object.entries(stats).sort((a, b) => b[1] - a[1]).map(([id, count]) => `${getPlayer(parseInt(id)).name}: ${count}票`);
+  const el = document.getElementById('voteStats');
+  if (el) el.textContent = lines.length ? `当前票数: ${lines.join(', ')}` : '当前票数: 暂无';
+}
+
+function aiVoteDecision(ai) {
+  const targets = alivePlayers().filter(p => p.id !== ai.id);
+  if (ai.role === ROLES.WOLF) {
+    const goodTargets = targets.filter(p => p.role !== ROLES.WOLF);
+    const scored = goodTargets.map(t => ({
+      id: t.id,
+      score: ai.suspicion[t.id] + (t.memory.claims && t.memory.claims.some(c=>c.type==='seer_claim') ? 30 : 0) + Math.random() * 15
+    }));
+    scored.sort((a,b) => b.score - a.score);
+    if (Math.random() < ai.personality.mistakeRate) {
+      return rand(scored.slice(0, Math.min(3, scored.length))).id;
+    }
+    return scored[0].id;
+  } else {
+    const scored = targets.map(t => ({
+      id: t.id,
+      score: ai.suspicion[t.id] + Math.random() * 12
+    }));
+    scored.sort((a,b) => b.score - a.score);
+    if (scored[0].score < 25) return null;
+    if (Math.random() < ai.personality.mistakeRate) {
+      return rand(scored.slice(0, Math.min(3, scored.length))).id;
+    }
+    return scored[0].id;
+  }
+}
+
+async function resolveVote() {
+  const voteCount = {};
+  for (const [voter, target] of Object.entries(G.votes)) {
+    if (target !== null && target !== -1) {
+      voteCount[target] = (voteCount[target] || 0) + 1;
+    }
+  }
+  const sorted = Object.entries(voteCount).sort((a,b) => b[1] - a[1]);
+  SoundEngine.play('bell');
+  addMsg('投票结果:', 'system');
+  for (const [tid, count] of sorted) {
+    addMsg(`${getPlayer(parseInt(tid)).name}: ${count}票`, 'event');
+  }
+  const voters = Object.values(G.votes).filter(v => v !== null && v !== -1).length;
+  if (sorted.length === 0 || (sorted.length > 1 && sorted[0][1] === sorted[1][1])) {
+    addMsg('平票，无人被放逐', 'event');
+    addLog('投票平票，无人出局', 'day');
+    await sleep(800);
+    if (checkGameOver()) return;
+    G.day++;
+    await beginNight();
+    return;
+  }
+  const outId = parseInt(sorted[0][0]);
+  const outPlayer = getPlayer(outId);
+  outPlayer.alive = false;
+  addMsg(`${outPlayer.name} 被投票放逐！`, 'death');
+  addMsg(`${outPlayer.name} 的身份是 ${ROLE_NAMES[outPlayer.role]}`, 'event');
+  addLog(`${outPlayer.name} 被投票出局 (${ROLE_NAMES[outPlayer.role]})`, 'death');
+  renderPlayers();
+  await sleep(600);
+  if (outPlayer.role === ROLES.HUNTER) {
+    await hunterShoot(outPlayer, 'vote');
+  }
+  await sleep(400);
+  if (checkGameOver()) return;
+  G.day++;
+  await beginNight();
+}
+
+// ==================== 胜负判定 ====================
+function checkGameOver() {
+  const wolves = aliveWolves().length;
+  const good = aliveGood().length;
+  if (wolves === 0) {
+    endGame('good');
+    return true;
+  }
+  if (wolves >= good) {
+    endGame('wolf');
+    return true;
+  }
+  return false;
+}
+
+function endGame(winner) {
+  G.gameOver = true;
+  G.phase = 'end';
+  SoundEngine.stopAmbient();
+  const human = getHuman();
+  const humanWon = (winner === 'wolf' && human.role === ROLES.WOLF) || (winner === 'good' && human.role !== ROLES.WOLF);
+  SoundEngine.play(humanWon ? 'win' : 'lose');
+  const banner = humanWon ? '你赢了！' : '你输了';
+  const bannerClass = humanWon ? 'win' : 'lose';
+  const winnerText = winner === 'wolf' ? '狼人阵营胜利' : '好人阵营胜利';
+  const reveal = G.players.map(p => `
+    <div class="reveal-card ${p.role===ROLES.WOLF?'wolf':'good'}">
+      <div class="rv-name">${p.name}</div>
+      <div class="rv-role">${ROLE_NAMES[p.role]}</div>
+    </div>
+  `).join('');
+  updatePhaseLabel('游戏结束', winnerText);
+  setActionBar('', false);
+  showModal(`
+    <div class="result-banner ${bannerClass}">${banner}</div>
+    <p>${winnerText}</p>
+    <div class="role-reveal">${reveal}</div>
+    <button class="modal-btn" onclick="hideModal(); showRestartButton()">关闭（查看发言）</button>
+    <button class="modal-btn" onclick="hideModal(); resetGame()">再来一局</button>
+  `);
+  addLog(`游戏结束: ${winnerText}`, 'day');
+  renderPlayers();
+}
+
+function showRestartButton() {
+  const btn = document.getElementById('startBtn');
+  btn.style.display = '';
+  btn.textContent = '再来一局';
+  btn.onclick = function() { resetGame(); };
+}
+
+function resetGame() {
+  if (voteCountdownTimer) {
+    clearInterval(voteCountdownTimer);
+    voteCountdownTimer = null;
+  }
+  document.getElementById('chatArea').innerHTML = `
+    <div class="msg system">--- 新的一局开始 ---</div>
+  `;
+  const btn = document.getElementById('startBtn');
+  btn.style.display = '';
+  btn.textContent = '开始游戏';
+  btn.onclick = startGame;
+  document.getElementById('tutorialBtn').style.display = '';
+  initGame();
+  G.players = [];
+  renderPlayers();
+  updatePhaseLabel('AI 狼人杀', '点击右上角按钮开始游戏');
+  setActionBar('', false);
+  setNightMode(true);
+}
+
+// ==================== 新手教程系统 ====================
+const Tutorial = {
+  active: false,
+  mode: null,
+  currentStep: 0,
+  autoCloseTimer: null,
+  entryShown: false,
+  ruleCardIndex: 0,
+  
+  ruleCards: [
+    { icon: '&#x1F465;', title: '身份与阵营', desc: '游戏共 9 人，分为两个阵营。好人阵营：预言家、女巫、猎人、3 个平民。狼人阵营：3 个狼人。好人要找出所有狼人，狼人要杀光好人或数量超过好人。' },
+    { icon: '&#x1F319;', title: '夜晚阶段', desc: '天黑请闭眼。狼人睁眼商量刀谁，预言家睁眼查验一人身份，女巫睁眼选择是否救人/毒人。所有夜间行动都是秘密的，白天才能知道结果。' },
+    { icon: '&#x2600;', title: '白天阶段', desc: '天亮公布昨夜死亡信息（或平安夜），所有存活玩家依次发言讨论。发言时可以指控、表水、分析逻辑，但不能暴露其他玩家的身份。' },
+    { icon: '&#x2705;', title: '投票与处决', desc: '发言结束后，所有存活玩家投票选出要放逐的人，得票最多者出局。猎人被投票出局或被狼刀可以开枪带走一人，女巫被投出不能毒人。' },
+    { icon: '&#x1F3C6;', title: '你的目标', desc: '你是唯一真人玩家，8 个 AI 和你一起竞技。每场身份随机分配。作为狼人要伪装好人、带节奏；作为好人要通过发言找出狼人，保护好身份不暴露。' }
+  ],
+  
+  interactiveSteps: [
+    { target: '#chatArea', text: '这里是公屏区域，所有玩家的发言、死亡信息、系统通知都会显示在这里。', position: 'bottom' },
+    { target: '#playersList', text: '左侧是玩家列表，显示所有角色、存活状态和身份。点击可查看详情。狼人玩家会在这里看到队友标记。', position: 'right' },
+    { target: '#actionBar', text: '底部是操作栏，轮到你的回合时会出现选择按钮（如选择查验目标、投票等）。', position: 'top' },
+    { target: '#phaseLabel', text: '顶部显示当前游戏阶段，如"第1天 · 夜晚"或"第2天 · 白天"。', position: 'bottom' },
+    { target: '#speedControl', text: '右上角可以调整游戏速度，1x 是正常速度，"跳"可以快进跳过不重要的等待。', position: 'left' },
+    { target: '.situation-toggle', text: '这里可以打开局势分析面板，查看存活统计、发言热力图和站边关系。', position: 'right' },
+    { target: '.settings-btn', text: '设置按钮可以调整音效、API Key 等参数。', position: 'left' }
+  ]
+};
+
+function checkFirstVisit() {
+  const seen = localStorage.getItem('werewolf_tutorial_seen');
+  if (!seen) {
+    Tutorial.autoCloseTimer = setTimeout(() => {
+      showTutorialEntry();
+    }, 3000);
+  }
+}
+
+function showTutorialEntry() {
+  if (Tutorial.entryShown) return;
+  Tutorial.entryShown = true;
+  document.getElementById('tutorialEntryOverlay').classList.remove('hidden');
+}
+
+function closeTutorialEntry() {
+  document.getElementById('tutorialEntryOverlay').classList.add('hidden');
+  localStorage.setItem('werewolf_tutorial_seen', 'true');
+  if (Tutorial.autoCloseTimer) {
+    clearTimeout(Tutorial.autoCloseTimer);
+    Tutorial.autoCloseTimer = null;
+  }
+}
+
+function enterTutorialModeSelect() {
+  closeTutorialEntry();
+  showTutorialModeSelect();
+}
+
+function showTutorialModeSelect() {
+  document.getElementById('tutorialModeOverlay').classList.remove('hidden');
+}
+
+function exitTutorial() {
+  document.getElementById('tutorialEntryOverlay').classList.add('hidden');
+  document.getElementById('tutorialModeOverlay').classList.add('hidden');
+  document.getElementById('tutorialRulesOverlay').classList.add('hidden');
+  const interactive = document.getElementById('interactiveTutorialOverlay');
+  if (interactive) interactive.classList.add('hidden');
+  clearTutorialElements();
+  Tutorial.active = false;
+  Tutorial.mode = null;
+}
+
+function clearTutorialElements() {
+  document.querySelectorAll('.tutorial-bubble, .tutorial-spotlight, .tutorial-dim-layer').forEach(el => el.remove());
+}
+
+function startQuickRules() {
+  document.getElementById('tutorialModeOverlay').classList.add('hidden');
+  Tutorial.active = true;
+  Tutorial.mode = 'rules';
+  Tutorial.ruleCardIndex = 0;
+  renderRuleCards();
+  updateRuleNav();
+  document.getElementById('tutorialRulesOverlay').classList.remove('hidden');
+}
+
+function renderRuleCards() {
+  const container = document.getElementById('rulesCardStack');
+  container.innerHTML = Tutorial.ruleCards.map((card, i) => {
+    const cls = i === Tutorial.ruleCardIndex ? '' : (i < Tutorial.ruleCardIndex ? 'prev' : 'next');
+    return `<div class="tutorial-card ${cls}"><div class="card-icon">${card.icon}</div><h4>${card.title}</h4><p>${card.desc}</p></div>`;
+  }).join('');
+  const dots = document.getElementById('ruleDots');
+  dots.innerHTML = Tutorial.ruleCards.map((_, i) => 
+    `<div class="tutorial-dot ${i === Tutorial.ruleCardIndex ? 'active' : ''}" onclick="goToRuleCard(${i})"></div>`
+  ).join('');
+}
+
+function nextRuleCard() {
+  if (Tutorial.ruleCardIndex < Tutorial.ruleCards.length - 1) {
+    Tutorial.ruleCardIndex++;
+    renderRuleCards();
+    updateRuleNav();
+  } else {
+    exitTutorial();
+  }
+}
+
+function prevRuleCard() {
+  if (Tutorial.ruleCardIndex > 0) {
+    Tutorial.ruleCardIndex--;
+    renderRuleCards();
+    updateRuleNav();
+  }
+}
+
+function goToRuleCard(index) {
+  Tutorial.ruleCardIndex = index;
+  renderRuleCards();
+  updateRuleNav();
+}
+
+function updateRuleNav() {
+  const prevBtn = document.getElementById('rulePrevBtn');
+  const nextBtn = document.getElementById('ruleNextBtn');
+  prevBtn.disabled = Tutorial.ruleCardIndex === 0;
+  prevBtn.style.opacity = Tutorial.ruleCardIndex === 0 ? '0.3' : '1';
+  prevBtn.style.cursor = Tutorial.ruleCardIndex === 0 ? 'not-allowed' : 'pointer';
+  nextBtn.textContent = Tutorial.ruleCardIndex === Tutorial.ruleCards.length - 1 ? '完成' : '下一条';
+}
+
+function startInteractiveTutorial() {
+  document.getElementById('tutorialModeOverlay').classList.add('hidden');
+  const overlay = document.getElementById('interactiveTutorialOverlay');
+  overlay.classList.remove('hidden');
+  overlay.classList.add('interactive'); // 交互式模式：背景透明
+  Tutorial.active = true;
+  Tutorial.mode = 'interactive';
+  Tutorial.currentStep = 0;
+  showInteractiveStep(0);
+}
+
+function showInteractiveStep(index) {
+  if (index >= Tutorial.interactiveSteps.length) {
+    clearTutorialElements();
+    const overlay = document.getElementById('interactiveTutorialOverlay');
+    overlay.innerHTML = `<div class="tutorial-modal" style="text-align:center;padding:40px"><h3 style="color:var(--accent);margin-bottom:12px">教程完成!</h3><p style="color:var(--text-dim);margin-bottom:20px">你已经了解了界面布局，现在可以尝试开始一局真正的游戏了。</p><button class="tutorial-btn primary" onclick="exitTutorial()">开始游戏</button></div>`;
+    overlay.classList.remove('hidden');
+    return;
+  }
+  clearTutorialElements();
+  const step = Tutorial.interactiveSteps[index];
+  const target = document.querySelector(step.target);
+  if (!target) {
+    showInteractiveStep(index + 1);
+    return;
+  }
+  // 创建全屏暗化层
+  const dimLayer = document.createElement('div');
+  dimLayer.className = 'tutorial-dim-layer';
+  document.body.appendChild(dimLayer);
+  
+  const rect = target.getBoundingClientRect();
+  // 创建高亮框（outline方式，不受裁剪）
+  const spotlight = document.createElement('div');
+  spotlight.className = 'tutorial-spotlight';
+  spotlight.style.left = (rect.left - 6) + 'px';
+  spotlight.style.top = (rect.top - 6) + 'px';
+  spotlight.style.width = (rect.width + 12) + 'px';
+  spotlight.style.height = (rect.height + 12) + 'px';
+  document.body.appendChild(spotlight);
+  
+  const bubble = document.createElement('div');
+  bubble.className = 'tutorial-bubble ' + step.position;
+  bubble.innerHTML = `<h5>步骤 ${index + 1} / ${Tutorial.interactiveSteps.length}</h5><p>${step.text}</p><button class="bubble-next-btn" onclick="nextInteractiveStep()">下一步</button>`;
+  
+  let left, top;
+  const bW = 300, bH = 120;
+  switch(step.position) {
+    case 'bottom':
+      left = Math.max(20, Math.min(window.innerWidth - 320, rect.left));
+      top = rect.bottom + 20;
+      break;
+    case 'top':
+      left = Math.max(20, Math.min(window.innerWidth - 320, rect.left));
+      top = Math.max(20, rect.top - bH - 20);
+      break;
+    case 'left':
+      left = Math.max(20, rect.left - bW - 20);
+      top = Math.max(20, Math.min(window.innerHeight - bH - 20, rect.top));
+      break;
+    case 'right':
+      left = Math.min(window.innerWidth - 320, rect.right + 20);
+      top = Math.max(20, Math.min(window.innerHeight - bH - 20, rect.top));
+      break;
+    default:
+      left = Math.max(20, Math.min(window.innerWidth - 320, rect.left));
+      top = rect.bottom + 20;
+  }
+  bubble.style.left = left + 'px';
+  bubble.style.top = top + 'px';
+  document.body.appendChild(bubble);
+  Tutorial.currentStep = index;
+}
+
+function nextInteractiveStep() {
+  showInteractiveStep(Tutorial.currentStep + 1);
+}
+
+window.addEventListener('resize', () => {
+  if (Tutorial.active && Tutorial.mode === 'interactive') {
+    showInteractiveStep(Tutorial.currentStep);
+  }
+});
+
+function resetTutorial() {
+  localStorage.removeItem('werewolf_tutorial_seen');
+  Tutorial.entryShown = false;
+  alert('教程状态已重置，刷新页面后将重新显示新手提示。');
+}
+
+// 游戏开始时隐藏教程按钮
+const _origStartGame = startGame;
+startGame = function() {
+  document.getElementById('tutorialBtn').style.display = 'none';
+  return _origStartGame();
+};
+
+// 初始化
+initGame();
+renderSituationPanel();
+checkFirstVisit();
+</script>
+
+<!-- 新手教程系统 DOM -->
+<!-- 首次进入提示弹窗 -->
+<div class="tutorial-overlay hidden" id="tutorialEntryOverlay">
+  <div class="tutorial-modal tutorial-entry-modal">
+    <button class="tutorial-close" onclick="closeTutorialEntry()" title="跳过">x</button>
+    <h3>欢迎来到 AI 狼人杀</h3>
+    <p>你是第一次来这里吗？我们可以花 30 秒带你快速了解规则，或者直接进入游戏。</p>
+    <div class="tutorial-entry-btns">
+      <button class="tutorial-btn primary" onclick="enterTutorialModeSelect()">了解规则</button>
+      <button class="tutorial-btn ghost" onclick="closeTutorialEntry()">直接进入</button>
+    </div>
+  </div>
+</div>
+
+<!-- 教程模式选择 -->
+<div class="tutorial-overlay hidden" id="tutorialModeOverlay">
+  <div class="tutorial-modal" style="min-width:480px">
+    <button class="tutorial-close" onclick="exitTutorial()">x</button>
+    <h3 style="text-align:center;margin-bottom:20px;color:var(--accent)">选择教程模式</h3>
+    <div class="tutorial-mode-select" id="tutorialModeSelect">
+      <div class="tutorial-mode-card" onclick="startQuickRules()">
+        <h4>快速规则</h4>
+        <p>5 张滑动卡片，30 秒了解身份、胜负条件、昼夜流程、发言投票。</p>
+      </div>
+      <div class="tutorial-mode-card" onclick="startInteractiveTutorial()">
+        <h4>交互式教程</h4>
+        <p>系统自跑一局演示，关键节点暂停解释，教你如何使用界面。</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 快速规则卡片 -->
+<div class="tutorial-overlay hidden" id="tutorialRulesOverlay">
+  <div class="tutorial-modal" style="min-width:480px">
+    <button class="tutorial-close" onclick="exitTutorial()">x</button>
+    <h3 style="text-align:center;margin-bottom:16px;color:var(--accent)">快速规则</h3>
+    <div class="tutorial-card-stack" id="rulesCardStack"></div>
+    <div class="tutorial-card-footer">
+      <button class="tutorial-nav-btn" onclick="prevRuleCard()" id="rulePrevBtn">上一条</button>
+      <div class="tutorial-card-dots" id="ruleDots"></div>
+      <button class="tutorial-nav-btn" onclick="nextRuleCard()" id="ruleNextBtn">下一条</button>
+    </div>
+  </div>
+</div>
+
+<!-- 交互式教程遮罩层 -->
+<div class="tutorial-overlay hidden" id="interactiveTutorialOverlay"></div>
+
+</body>
+</html>
